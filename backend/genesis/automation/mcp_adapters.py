@@ -62,7 +62,7 @@ class McpAdapters:
         if not ready:raise McpError('NEEDS_SETUP')
 
     def status(self,args,grant,effect):
-        return {'product':'genesis-mcp','version':'0.1.1','backend_ready':True,'features':self.features(),
+        return {'product':'genesis-mcp','version':'0.1.2','backend_ready':True,'features':self.features(),
             'hardware_fit':{'target_ram_gb':16,'target_vram_gb':8,'measured':False,'h3_engine_profile':'minimax-h3-16gb'},
             'generation_running':bool(self.state.jobs.busy_id()),'permissions':{'projects':grant.projects,'features':grant.features,'rights':grant.rights}}
 

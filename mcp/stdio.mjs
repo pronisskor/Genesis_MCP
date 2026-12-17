@@ -21,7 +21,7 @@ export async function runStdio(selected=configuration()){
  const at=process.argv.indexOf('--grant-id'),grantId=at>=0?process.argv[at+1]:undefined;
  const lease=await acquireService(selected,{role:'mcp',grantId,grantToken:process.env.GENESIS_MCP_GRANT_TOKEN});
  const handle=serveStdio(()=>{
-  const server=new McpServer({name:'genesis-mcp',version:'0.1.1'},{instructions:INSTRUCTIONS,logger:{debug(){},warn(){process.stderr.write('Genesis MCP SDK 경고: 연결 상태를 확인하세요.\n');}}});
+  const server=new McpServer({name:'genesis-mcp',version:'0.1.2'},{instructions:INSTRUCTIONS,logger:{debug(){},warn(){process.stderr.write('Genesis MCP SDK 경고: 연결 상태를 확인하세요.\n');}}});
   for(const [name,tool]of Object.entries(tools))server.registerTool(name,{description:tool.description,inputSchema:tool.schema,outputSchema:resultSchema,annotations:{openWorldHint:false}},async(args,context)=>{
    let stage='request';try{
     context.mcpReq.signal.throwIfAborted();
