@@ -38,7 +38,7 @@ def credential():
 
 
 def api(method, route, token=None, body=None):
-    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'Genesis-MCP-release',
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'Genesis-MCP-release', 'Cache-Control': 'no-cache',
                'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
@@ -149,7 +149,11 @@ def publish_program(token, output, commit):
     public_repo(token)
     build = json.loads((output / 'BUILD.json').read_bytes())
     version = build['version']
-    assert build['product'] == 'com.genesis.mcp' and build['repository'] == REPOSITORY
+    packaged = Path(build['program']).resolve()
+    assert packaged.is_relative_to(output)
+    identity = json.loads((packaged / 'resources/update-release.json').read_bytes())
+    assert identity['product'] == 'com.genesis.mcp' and identity['repository'] == REPOSITORY
+    assert identity['version'] == version and identity['buildId'] == build['buildId']
     assert api('GET', REPO_API + '/git/ref/heads/main', token)['object']['sha'] == commit
     tag = 'v' + version
     archive, setup = Path(build['zip']), Path(build['setup'])

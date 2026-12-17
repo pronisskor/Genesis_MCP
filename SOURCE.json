@@ -785,7 +785,7 @@
     "scripts/mcp/distribution/npm-closure.cjs": "b7424eecf172da2c4eed330046b3fabe8da588e1f3597757915bf7e2ba4e9b6e",
     "scripts/mcp/distribution/package.cjs": "b8cb08376e1350e29545bc10cd0e242167ceeef9a25c7e0e123d217364f1a523",
     "scripts/mcp/distribution/prepare.cjs": "093235affa041380ebb9021ce1695b4de4d715214cb8f83e6e94a756bf5af11a",
-    "scripts/mcp/distribution/publish.py": "4f6b51c5dbed9f74133d32db2e48bc3255d641a32f87007d99acd49e60e50b2a",
+    "scripts/mcp/distribution/publish.py": "b2553a9508c6fe7e547b8939b85977bd4720de8228a515ac0b1f61b0c5d7749d",
     "scripts/mcp/distribution/rebuild-installer.cjs": "e9b19ae3843246ece0f26b0e6ff4f1c5b4d160a587ebc56716d87413584f6cfe",
     "scripts/mcp/distribution/refresh-catalog.cjs": "97ee6eaa88e434ec7261fe0989fd3043fcbe261edb843dffb94dfe23e92e3872",
     "scripts/mcp/distribution/Setup.cs": "46326cc10d3bd74bb3db45e0f47880bbb0e3d1d9f9e7f2e580be785a17165acc",
