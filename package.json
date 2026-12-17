@@ -1,6 +1,6 @@
 {
   "name": "genesis-mcp",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Genesis MCP: independent local MCP edition based on Genesis_newPY 0.2.8",
   "private": true,
   "type": "module",

@@ -67,7 +67,9 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
     release_track = os.environ.get('GENESIS_RELEASE_TRACK', 'base')
     if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', release_track):
         raise ValueError('Genesis 배포 계열 정보를 확인하세요.')
-    video_providers = VideoProviders(video_addon_root, runtime=runtime, allow_addons=release_track != 'base')
+    h3_only = os.environ.get('GENESIS_MCP_SERVICE') == '1'
+    video_providers = VideoProviders(video_addon_root, runtime=runtime, allow_addons=h3_only or release_track != 'base',
+                                     h3_only=h3_only)
     def compatible_draft(kind, value):
         if not value or kind not in {'video', 'image'}:
             return True
@@ -129,6 +131,7 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
                 saved_prompt = result_prompt(projects, jobs.ledger, request.project_id, request.source_result_id)['prompt']
                 return generate_h3_continuation(request, source, generate_video, emit, cancelled, workspace,
                                                 source_prompt=saved_prompt)
+            video_providers.check_model_id(BUILTIN_ID)
             from genesis.video.continuation import ContinuationService
             return ContinuationService(projects,generate_video).generate(request,emit,cancelled,workspace)
         return generate_video(request,emit,cancelled,workspace)
@@ -269,6 +272,10 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
     def save_video_draft(project_id: str, body: VideoDraft):
         if body.project_id != project_id:
             raise HTTPException(422, "프로젝트가 일치하지 않습니다.")
+        try:
+            video_providers.check_model_id(body.model_id)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
         projects.save_request(project_id, "video", body.model_dump(mode="json"))
         return {"saved": True}
     @app.put("/projects/{project_id}/draft/image")

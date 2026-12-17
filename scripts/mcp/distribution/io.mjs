@@ -13,6 +13,7 @@ export function allowedUrl(url,validationOnly=false){const value=new URL(url);if
 export async function download(row,cache,options={}){
  for(let attempt=0;attempt<3;attempt++){
   options.signal?.throwIfAborted();
+  options.onAttempt?.(attempt+1);
   try{return await downloadAttempt(row,cache,options)}catch(error){
    if(options.signal?.aborted)throw error;
    const code=error.cause?.code||error.code||'',transient=error.name==='AbortError'||error.name==='TimeoutError'||['ECONNRESET','ETIMEDOUT','EAI_AGAIN','ECONNREFUSED'].includes(code)||code.startsWith('UND_ERR_')||(error instanceof TypeError&&error.message==='fetch failed')||[408,429,500,502,503,504].includes(error.http_status);

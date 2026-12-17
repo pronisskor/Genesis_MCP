@@ -18,7 +18,7 @@ module.exports=async function({ROOT,out,release}){
  const child=cp.spawn(exe,['--remote-debugging-port='+port,'--disable-gpu'],{env,windowsHide:true,stdio:'ignore'});let browser,page,lease,client,appConnection;
  try{
   await until(async()=>{const response=await fetch('http://127.0.0.1:'+port+'/json/version');return response.ok});browser=await puppeteer.connect({browserURL:'http://127.0.0.1:'+port});
-  page=await until(async()=>{const pages=await browser.pages();return pages.find(p=>p.url().endsWith('/setup.html'))});await page.waitForFunction(()=>document.body.innerText.includes('필요한 기능만 준비하세요'));
+  page=await until(async()=>{const pages=await browser.pages();return pages.find(p=>p.url().endsWith('/index.html'))});await page.waitForSelector('.app-shell');assert.equal(await page.$('.feature-preparation'),null);
   assert(await page.evaluate(()=>!!window.genesis?.mcpSetup));assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
   await page.screenshot({path:path.join(out,'first-run-no-python.png'),fullPage:true});
   await page.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]);await page.screenshot({path:path.join(out,'first-run-dark.png'),fullPage:true});

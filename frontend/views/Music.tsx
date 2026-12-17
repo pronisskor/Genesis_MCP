@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Music2,Play,Square,Download,FolderOpen,Plus,Trash2,LoaderCircle} from 'lucide-react'
 import {defaultMusic,musicApi,musicAudioUrl,musicPhases,type MusicRequest,type MusicJob,type MusicResult,type MusicHealth,type MusicQueue} from '../lib/music'
+import {FeaturePreparation} from '../components/FeaturePreparation'
 
 function MusicAudio({project,id}:{project:string;id:string}){
  const [url,setUrl]=useState('')
@@ -57,7 +58,7 @@ export function Music({projectId,visible,onBusy}:{projectId:string;visible:boole
     <label>박자<select value={draft.timesignature} onChange={e=>change({timesignature:e.target.value as MusicRequest['timesignature']})}>{['2','3','4','6'].map(v=><option key={v}>{v}</option>)}</select></label>
     <label>시드 <small>비우면 자동</small><input type="text" inputMode="numeric" value={draft.seed??''} placeholder="자동" onChange={e=>{if(/^\d*$/.test(e.target.value))change({seed:e.target.value===''?null:Number(e.target.value)})}}/></label>
    </div></details>
-   {health&&!health.ready&&<div className="music-setup"><p>{health.setup.active?'노래 모델을 준비하고 있어요. 처음 한 번만 필요해요.':'노래 생성에 필요한 모델을 준비해 주세요.'}</p>{health.setup.active?<><progress max={1} value={health.setup.progress}/><button className="secondary" onClick={()=>void act(()=>musicApi('/music/setup/cancel',{}))}>준비 중지</button></>:<button className="secondary" onClick={()=>void act(()=>musicApi('/music/setup',{}))}>노래 모델 준비</button>}{health.setup.error&&<p role="alert">{health.setup.error}</p>}</div>}
+   {visible&&health&&!health.ready&&(health.setup.active?<div className="music-setup"><progress max={1} value={health.setup.progress}/><button className="secondary" onClick={()=>void act(()=>musicApi('/music/setup/cancel',{}))}>준비 중지</button></div>:<FeaturePreparation feature="music" recheck disabled={busy||health.busy}/>)}
    {error&&<p className="music-error" role="alert">{error}</p>}
    {job&&<section className={'music-progress '+job.state} aria-live="polite"><strong>{musicPhases[job.phase]??musicPhases[job.state]??'노래를 준비하고 있어요'}</strong>{['running','cancelling'].includes(job.state)&&<><progress max={1} value={job.progress}/><span>{Math.round(job.progress*100)}%</span></>}{job.error&&<p role="alert">{job.error}</p>}</section>}
    <div className="music-actions"><button className="secondary" disabled={!draft.caption.trim()||submitting} onClick={()=>void act(async()=>{setQueue(await musicApi<MusicQueue>(`/projects/${projectId}/music/queue`,draft))})}><Plus size={15}/>목록에 추가</button>

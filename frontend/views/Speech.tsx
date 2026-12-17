@@ -8,6 +8,7 @@ import { emptySpeechQueue, speechQueueCounts, type SpeechClip as Clip, type Spee
 import { SpeechPanes } from '../components/SpeechPanes'
 import { SpeechQueue } from '../components/SpeechQueue'
 import { SpeechName } from '../components/SpeechName'
+import {FeaturePreparation,featureInstalledEvent} from '../components/FeaturePreparation'
 import '../speech.css'
 
 type SpeechJob = {
@@ -52,7 +53,7 @@ export function Speech({ projectId, visible, disabled = false, onBusy, onReady }
   const [voices, setVoices] = useState<Voice[]>([]), [clips, setClips] = useState<Clip[]>([])
   const [voiceListLoaded, setVoiceListLoaded] = useState(false)
   const [ready, setReady] = useState<boolean | null>(null)
-  const [setup, setSetup] = useState<Setup | null>(null), [installing, setInstalling] = useState(false)
+  const [setup, setSetup] = useState<Setup | null>(null)
   const [selectedId, setSelectedId] = useState(() => {
     try { return localStorage.getItem(selectedVoiceKey) || '' }
     catch { return '' }
@@ -86,7 +87,7 @@ export function Speech({ projectId, visible, disabled = false, onBusy, onReady }
   const queueActive = queue.state !== 'idle'
   const voiceBusy = starting !== null || active
   const busy = voiceBusy || queueActive || queuePending
-  const blocked = disabled || managing || voiceBusy || uploading || !voiceListLoaded || installing || !!setup?.active
+  const blocked = disabled || managing || voiceBusy || uploading || !voiceListLoaded || !!setup?.active
   const queueCounts = speechQueueCounts(queue, clips)
   const voicesById = new Map(voices.map(voice => [voice.id, voice]))
   const selected = voicesById.get(selectedId)
@@ -174,14 +175,18 @@ export function Speech({ projectId, visible, disabled = false, onBusy, onReady }
     return ()=>{window.clearInterval(timer);requests.abort()}
   },[visible,setup?.active,setError])
 
-  async function installModel(){
-    setInstalling(true);setError('')
-    try{
-      const value=await api<SpeechHealth>('/tts/setup',{},'POST')
-      setReady(value.ready);setSetup(value.setup??null)
-    }catch(value){setError(errorText(value))}
-    finally{setInstalling(false)}
-  }
+  useEffect(()=>{
+    if(!visible)return
+    const request=new AbortController()
+    const onInstall=(event:Event)=>{
+      if((event as CustomEvent<string>).detail!=='voice')return
+      void api<SpeechHealth>('/tts/health',undefined,undefined,request.signal).then(value=>{
+        if(!request.signal.aborted){setReady(value.ready);setSetup(value.setup??null)}
+      }).catch(value=>{if(!request.signal.aborted)setError(errorText(value))})
+    }
+    window.addEventListener(featureInstalledEvent,onInstall)
+    return()=>{request.abort();window.removeEventListener(featureInstalledEvent,onInstall)}
+  },[visible,setError])
 
   useEffect(() => { onReady?.(ready) }, [onReady, ready])
   useEffect(() => { onBusy?.(busy) }, [onBusy, busy])
@@ -478,13 +483,7 @@ export function Speech({ projectId, visible, disabled = false, onBusy, onReady }
       <button className="speech-list-button" type="button" onClick={() => setQueueFilter('completed')}>{tr('생성완료', 'Completed')}<span>{queueCounts.completed}</span></button>
     </div>
     <SpeechPanes labels={[tr('대사와 목소리 목록 폭 조절', 'Resize script and voice library'), tr('목소리 목록과 생성 결과 폭 조절', 'Resize voice library and generated audio')]} left={<>
-      {ready===false && <div className="speech-panel speech-install">
-        <button className="primary" type="button" disabled={disabled||busy||installing||!!setup?.active} onClick={()=>void installModel()}>
-          {installing||setup?.active?<LoaderCircle className="spin" size={16}/>:<Download size={16}/>}
-          {installing||setup?.active?tr('음성 모델 설치 중…','Installing speech model…'):tr(setup?.state==='failed'?'음성 모델 다시 설치':'음성 모델 설치',setup?.state==='failed'?'Retry speech setup':'Install speech model')}
-        </button>
-        <span role="status">{setup?.error || (setup?.active ? ({download:tr('설치 파일 다운로드','Downloading installer'),python:tr('실행환경 준비','Preparing runtime'),packages:tr('음성 라이브러리 설치','Installing speech libraries'),model:tr('모델 다운로드 · 4.96GB','Downloading model · 4.96GB'),checking:tr('설치 확인','Checking installation')}[setup.phase]||tr('설치 준비','Preparing setup')) : tr('최초 한 번 · 모델 4.96GB + 실행환경','One-time setup · 4.96GB model + runtime'))}</span>
-      </div>}
+      {visible&&ready===false&&(setup?.active?<p role="status">{tr('음성 모델 설치 중…','Installing speech model…')}</p>:<FeaturePreparation feature="voice" recheck disabled={disabled||busy}/>)}
       <form className="speech-panel speech-composer" onSubmit={event => { event.preventDefault(); void generate('speech') }}>
         <h2><label htmlFor={scriptId}>{tr('대사', 'Script')}</label><small id={countId} className="muted" style={{ marginLeft: 'auto' }}>{text.length.toLocaleString()} / {scriptLimit.toLocaleString()}</small></h2>
         <textarea id={scriptId} className="speech-script" aria-describedby={countId} placeholder={tr('읽을 대사를 입력하세요.', 'Enter the script to read.')} maxLength={scriptLimit} value={text} onChange={event => { editorRevision.current++; setText(event.target.value) }}/>

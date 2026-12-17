@@ -6,12 +6,11 @@ import {pathToFileURL} from 'node:url'
 import type {McpPaths} from './mcp-context.js'
 import type {Connection} from './backend-process.js'
 type Registration={nodeStatus:(paths:object)=>boolean;storeConnection:(paths:object,id:string,token:string)=>Promise<unknown>;describeConnection:(paths:object,id:string)=>{server_id:string;toml:string};probeConnection:(paths:object,id:string)=>Promise<unknown>;forgetConnection:(paths:object,id:string)=>unknown}
-export function registerMcpSetup(window:BrowserWindow,getPaths:()=>McpPaths,connection:Connection,options:{codexConfig?:string;openProgram?:()=>Promise<unknown>}={}){
+export function registerMcpSetup(window:BrowserWindow,getPaths:()=>McpPaths,connection:Connection,options:{codexConfig?:string}={}){
   ipcMain.handle('genesis:mcp-setup',async(event,raw:unknown)=>{
     if(event.sender!==window.webContents||event.senderFrame!==window.webContents.mainFrame)throw Error('앱의 MCP 연결 화면에서 진행해 주세요.')
     const body=raw as Record<string,unknown>
-    if(!body||typeof body!=='object'||Object.keys(body).some(key=>!['action','id','token'].includes(key))||typeof body.action!=='string'||!['status','store','describe','probe','forget','register','unregister','open-program'].includes(body.action))throw Error('연결 작업을 확인하세요.')
-    if(body.action==='open-program'){if(Object.keys(body).length!==1||!options.openProgram)throw Error('앱 화면을 확인하세요.');await options.openProgram();return{opened:true}}
+    if(!body||typeof body!=='object'||Object.keys(body).some(key=>!['action','id','token'].includes(key))||typeof body.action!=='string'||!['status','store','describe','probe','forget','register','unregister'].includes(body.action))throw Error('연결 작업을 확인하세요.')
     const selected=getPaths(),codeRoot=selected.packaged?selected.resourcesRoot||path.join(selected.installationRoot,'resources'):selected.installationRoot
     const module=await import(pathToFileURL(path.join(codeRoot,'mcp/registration/connection.mjs')).href) as Registration
     const file=options.codexConfig||path.join(process.env.CODEX_HOME||path.join(os.homedir(),'.codex'),'config.toml')

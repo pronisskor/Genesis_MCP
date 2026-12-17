@@ -11,6 +11,14 @@ export function projectVideoDraft(project:ProjectRecord,models:VideoModel[]):Vid
   if(!model)return defaults
   const stored=!supported?project.requests.model_drafts?.video?.[model.id]:undefined
   const raw=(stored??original??{}) as Record<string,unknown>
+  if(model.id==='minimax-h3'){
+    const workflow=model.capabilities.workflow_defaults
+    const base:VideoRequest={...defaults,...workflow,duration_seconds:workflow?.duration_seconds??model.capabilities.duration.default,
+      resolution:{...defaults.resolution,...workflow?.resolution},h3_refine_steps:model.capabilities.refine_steps?.default}
+    if(stored||supported)return {...base,...raw,model_id:model.id,project_id:project.id} as VideoRequest
+    if(original)return selectVideoModel({...base,...original} as VideoRequest,model)
+    return selectVideoModel(base,model)
+  }
   if(model.id!=='ltx-2.3')return {...defaults,...raw,project_id:project.id} as VideoRequest
   const value={...defaults,...fields(raw,ltxVideoFields),project_id:project.id} as VideoRequest
   value.resolution={...defaults.resolution,...fields((raw.resolution??{}) as Record<string,unknown>,Object.keys(defaults.resolution))}

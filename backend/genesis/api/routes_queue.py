@@ -13,6 +13,13 @@ def call(request, action, *args, **kwargs):
     except ValueError as exc:
         raise HTTPException(422, str(exc))
 
+def check_video_model(request, body):
+    if body.kind == 'video':
+        try:
+            request.app.state.video_providers.check_model_id(body.request.model_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
 
 @router.get('/projects/{project_id}/queue', response_model=QueueRecord)
 def get(request: Request, project_id: str):
@@ -21,11 +28,13 @@ def get(request: Request, project_id: str):
 
 @router.post('/projects/{project_id}/queue/items', response_model=QueueRecord)
 def add(request: Request, project_id: str, body: QueueEntryInput):
+    check_video_model(request, body)
     return call(request, 'add', project_id, body)
 
 
 @router.put('/projects/{project_id}/queue/items/{item_id}', response_model=QueueRecord)
 def update(request: Request, project_id: str, item_id: str, body: QueueEntryInput):
+    check_video_model(request, body)
     return call(request, 'update', project_id, item_id, body)
 
 

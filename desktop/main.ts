@@ -1,9 +1,8 @@
 import { app, dialog, ipcMain, shell, nativeTheme, type BrowserWindow } from 'electron'
 import path from 'node:path'
 import { McpBackendProcess } from './mcp-service.js'
-import { mcpPaths, MCP_PRODUCT } from './mcp-context.js'
+import { mcpPaths, mcpLaunchRoots, MCP_PRODUCT } from './mcp-context.js'
 import {registerMcpSetup} from './mcp-setup.js'
-import {waitForBackend} from './mcp-readiness.js'
 import { createWindow } from './window.js'
 import { showStartup } from './startup.js'
 import { registerWindowActivation } from './window-activation.js'
@@ -16,19 +15,16 @@ import { readPreferences, writePreferences } from './preferences.js'
 import { registerAppSettings } from './app-settings.js'
 import {registerClientDiagnostics} from './client-diagnostics.js'
 import { updateContext, applyBeforeStartup, checkAfterLoaded, isolatedUpdateProbe, registerUpdateSettings, releaseUpdateConnections } from './github-updater.js'
-import { createHash } from 'node:crypto'
 
 app.setName(MCP_PRODUCT.name)
 app.setAppUserModelId(MCP_PRODUCT.appId)
 const backend = new McpBackendProcess()
-const startupAbort=new AbortController()
 let quitting = false
 let mainWindow: BrowserWindow | undefined
 const updater = updateContext()
 // Electron's lock is scoped to the installation, independently of project data.
 const identityRoot=app.isPackaged?path.dirname(app.getPath('exe')):app.getAppPath()
-const identityKey=createHash('sha256').update(identityRoot.toLowerCase()).digest('hex').slice(0,24)
-app.setPath('userData',path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'GenesisMCP',identityKey,'electron-gui'))
+app.setPath('userData',path.join(mcpLaunchRoots(identityRoot).root,'electron-gui'))
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.exit(0)
 if (primary) registerWindowActivation(app, () => mainWindow)
@@ -53,18 +49,13 @@ app.whenReady().then(async () => {
     window.setTitle(MCP_PRODUCT.name)
     window.on('page-title-updated',event=>event.preventDefault())
     mainWindow = window
-    window.once('closed', () => { startupAbort.abort();if (mainWindow === window) mainWindow = undefined })
+    window.once('closed', () => { if (mainWindow === window) mainWindow = undefined })
     await showStartup(window, app.getAppPath(), theme, preferences.language)
-    if (quitting || window.isDestroyed()) return
     if (quitting || window.isDestroyed()) return
     const connection = await backend.start(paths)
     if (quitting || window.isDestroyed()) return
     ipcMain.handle('genesis:connection', () => connection)
-    registerMcpSetup(window,mcpPaths,connection,{openProgram:async()=>{
-      const status=await backend.status()
-      if(!status?.backend_ready||status.state==='draining')throw Error(status?.backend_error?'실행환경을 시작하지 못했습니다. 프로그램을 다시 실행해 주세요.':status?.setup_required?'기본 실행환경을 먼저 준비해 주세요.':'프로그램을 준비하고 있습니다. 잠시 기다려 주세요.')
-      await window.loadFile(path.join(app.getAppPath(),'dist','index.html'))
-    }})
+    registerMcpSetup(window,mcpPaths,connection)
     registerAppSettings(window, paths.root, connection)
     registerUpdateSettings(window, updater)
     registerClientDiagnostics(window,paths.root,ipcMain)
@@ -91,10 +82,9 @@ app.whenReady().then(async () => {
     })
     registerFiles(window, connection)
     registerMusicFiles(window, connection, paths.root)
-    const preparation=await waitForBackend(()=>backend.status(),startupAbort.signal)
     if(quitting||window.isDestroyed())return
-    if(preparation==='ready'&&!app.isPackaged&&process.env.GENESIS_UI_URL)await window.loadURL(process.env.GENESIS_UI_URL)
-    else await window.loadFile(path.join(app.getAppPath(),'dist',preparation==='ready'?'index.html':'setup.html'))
+    if(!app.isPackaged&&process.env.GENESIS_UI_URL)await window.loadURL(process.env.GENESIS_UI_URL)
+    else await window.loadFile(path.join(app.getAppPath(),'dist','index.html'))
     if (updater && !quitting) checkAfterLoaded(updater)
   } catch (error) {
     if (quitting) return
@@ -107,6 +97,5 @@ app.on('before-quit', event => {
   if (quitting) return
   event.preventDefault()
   quitting = true
-  startupAbort.abort()
   void releaseUpdateConnections().then(()=>backend.stop()).finally(() => app.quit())
 })

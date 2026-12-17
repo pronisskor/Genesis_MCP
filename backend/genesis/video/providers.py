@@ -11,11 +11,29 @@ from genesis.runtime.generation import legacy_context
 from genesis.runtime.engines import packaged_engines_root, engine_root
 
 BUILTIN_ID = 'ltx-2.3'
+H3_ID = 'minimax-h3'
 BUNDLED_H3 = Path(__file__).with_name('minimax_h3')
 BUILTIN_CAPABILITIES = {
     'input_mode': 'start_end', 'max_reference_images': 0, 'negative_prompt': True,
     'samplers': ['euler', 'heun'], 'duration': {'min': 1, 'default': 5},
     'fps': None, 'continuation': True, 'upscale': 2,
+}
+H3_SETUP_OPTION = {
+    'id': H3_ID, 'label': 'MiniMax H3',
+    'capabilities': {
+        'input_mode': 'references', 'min_reference_images': 1, 'max_reference_images': 9,
+        'max_reference_audios': 3, 'negative_prompt': False, 'samplers': ['lcm'],
+        'duration': {'min': 3, 'default': 15}, 'fps': 24, 'frame_grid': {'modulus': 17, 'remainder': 5},
+        'continuation': True, 'upscale': 2,
+        'upscale_range': {'min': 1, 'max': 4, 'default': 2, 'step': 0.05, 'alignment': 32},
+        'first_pass_steps': {'min': 1, 'max': 6, 'default': 6, 'refine': 1},
+        'refine_steps': {'min': 0, 'max': 1, 'default': 1},
+        'workflow_defaults': {
+            'duration_seconds': 15, 'seed': -468566320123237, 'h3_randomize_seed': True,
+            'resolution': {'preset': '1080p', 'ratio': '16:9', 'ratio_basis': 'video',
+                           'source_size_auto': False, 'source_size_explicit': False},
+        },
+    },
 }
 
 
@@ -33,7 +51,7 @@ def upscale_parameters(caps, factor):
 
 
 class VideoProviders:
-    def __init__(self, addon_root: Path | None = None, *, runtime=None, allow_addons=True):
+    def __init__(self, addon_root: Path | None = None, *, runtime=None, allow_addons=True, h3_only=False):
         configured = addon_root if addon_root is not None else os.environ.get('GENESIS_VIDEO_ADDON_ROOT')
         internal = packaged_engines_root()
         self.addon_root = internal if internal is not None else Path(configured).resolve() if configured else None
@@ -41,6 +59,12 @@ class VideoProviders:
         self._lock = RLock()
         self.runtime = runtime if runtime is not None else legacy_context()
         self.allow_addons = allow_addons
+        self.h3_only = h3_only
+        self.default_model_id = H3_ID if h3_only else BUILTIN_ID
+
+    def check_model_id(self, identity):
+        if self.h3_only and identity != H3_ID:
+            raise ValueError('Genesis MCP 영상 생성은 MiniMax H3를 사용합니다. 목록 항목을 MiniMax H3로 수정해 주세요.')
 
     def _api_version(self, value):
         version = value.get('provider_api_version', 1)
@@ -72,6 +96,8 @@ class VideoProviders:
                 identity = value['id']
                 if not isinstance(identity, str) or identity == BUILTIN_ID or identity in found:
                     continue
+                if self.h3_only and identity != H3_ID:
+                    continue
                 if not isinstance(value.get('label'), str) or not isinstance(value.get('capabilities'), dict):
                     continue
                 if identity == 'minimax-h3':
@@ -94,12 +120,15 @@ class VideoProviders:
         return found
 
     def get(self, identity):
+        self.check_model_id(identity)
         if identity == BUILTIN_ID:
             return {'id': BUILTIN_ID, 'label': 'LTX', 'capabilities': dict(BUILTIN_CAPABILITIES)}
         if not self.allow_addons:
             raise ValueError('기본 제네시스의 영상 생성은 LTX를 사용합니다.')
         value = self._addons().get(identity)
         if value is None:
+            if self.h3_only:
+                return H3_SETUP_OPTION
             raise ValueError('선택한 영상 모델의 추가 기능이 설치되어 있지 않습니다: ' + str(identity))
         return {key: value[key] for key in ('id', 'label', 'capabilities')}
 
@@ -155,11 +184,13 @@ class VideoProviders:
             return module
 
     def catalog(self, model_root):
-        from genesis.runtime.models import probe_video_models
-        readiness = probe_video_models(Path(model_root)) if model_root else None
-        missing = (*readiness.missing_models, *readiness.missing_support, *readiness.invalid_support) if readiness else ()
-        result = [{**self.get(BUILTIN_ID), 'ready': bool(readiness and readiness.ready),
-                   'reason': ', '.join(missing) if readiness else '모델 폴더를 설정하세요.'}]
+        result = []
+        if not self.h3_only:
+            from genesis.runtime.models import probe_video_models
+            readiness = probe_video_models(Path(model_root)) if model_root else None
+            missing = (*readiness.missing_models, *readiness.missing_support, *readiness.invalid_support) if readiness else ()
+            result.append({**self.get(BUILTIN_ID), 'ready': bool(readiness and readiness.ready),
+                           'reason': ', '.join(missing) if readiness else '모델 폴더를 설정하세요.'})
         for value in self._addons().values():
             model = {key: value[key] for key in ('id', 'label', 'capabilities')}
             try:
@@ -170,6 +201,9 @@ class VideoProviders:
             except Exception as error:
                 ready, reason = False, str(error)
             result.append({**model, 'ready': ready, 'reason': reason})
+        if self.h3_only and not result:
+            result.append({**H3_SETUP_OPTION, 'ready': False, 'reason': 'MiniMax H3 실행환경과 모델을 준비하세요.',
+                           'missing_support': ['h3-workflow-engine']})
         return result
 
     def validate(self, request, *, require_references=True):

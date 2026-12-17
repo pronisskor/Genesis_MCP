@@ -70,6 +70,8 @@ def continue_video(request: Request, body: VideoContinuationRequest):
                 _, _, result = resolve_continuation_source(request.app.state.projects, body.project_id, body.source_result_id)
                 if result.metadata.get('model_id') == 'minimax-h3':
                     validate_h3_options(body)
+                else:
+                    request.app.state.video_providers.check_model_id(result.metadata.get('model_id', 'ltx-2.3'))
             except ValueError as error:
                 raise HTTPException(422,str(error)) from error
             return manager.submit('video',body.project_id,body,

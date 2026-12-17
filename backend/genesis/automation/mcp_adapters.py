@@ -62,7 +62,7 @@ class McpAdapters:
         if not ready:raise McpError('NEEDS_SETUP')
 
     def status(self,args,grant,effect):
-        return {'product':'genesis-mcp','version':'0.1.2','backend_ready':True,'features':self.features(),
+        return {'product':'genesis-mcp','version':'0.1.3','backend_ready':True,'features':self.features(),
             'hardware_fit':{'target_ram_gb':16,'target_vram_gb':8,'measured':False,'h3_engine_profile':'minimax-h3-16gb'},
             'generation_running':bool(self.state.jobs.busy_id()),'permissions':{'projects':grant.projects,'features':grant.features,'rights':grant.rights}}
 
@@ -113,9 +113,6 @@ class McpAdapters:
                     mapping[reference]={'id':record['id'],'source':key}
                     atomic_json(mapping_file,mapping)
                 request={**request,'source_id':record['id']}
-        if kind=='video' and request.get('model_id')=='minimax-h3':
-            try:self.state.video_providers.get('minimax-h3')
-            except ValueError:raise McpError('NEEDS_SETUP') from None
         value=self.state.automation.actions.entry(project_id,{'kind':kind,'request':request,'title':title},base=base)
         if kind=='video' and value.request.h3_audio_reference_ids:
             from genesis.video.h3_reference_audio import resolve_audio

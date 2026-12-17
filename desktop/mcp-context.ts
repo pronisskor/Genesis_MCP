@@ -8,14 +8,21 @@ import {cutRuntimePaths} from './cut-edit-runtime.js'
 import {recoverSetup} from './setup-recovery.js'
 
 export const MCP_PRODUCT={name:'Genesis MCP',appId:'com.genesis.mcp',repository:'pronisskor/Genesis_MCP',releaseTrack:'minimax-h3-16gb'} as const
-export function mcpPaths(){
- const installationRoot=realpathSync(app.isPackaged?path.dirname(app.getPath('exe')):app.getAppPath())
+export function mcpLaunchRoots(installationRoot:string){
+ installationRoot=realpathSync(installationRoot)
  const id=createHash('sha256').update(process.platform==='win32'?installationRoot.toLowerCase():installationRoot).digest('hex').slice(0,24)
  const base=process.env.LOCALAPPDATA||path.join(app.getPath('appData'),'..','Local')
- const fallback=path.join(base,'GenesisMCP',id)
+ const legacyRoot=path.join(base,'GenesisMCP',id)
+ const selected=path.join(path.dirname(installationRoot),'mcp-installation.json')
+ const fallback=app.isPackaged?installedLaunchRoots(selected,legacyRoot,{}).root:legacyRoot
  const startup=path.join(installationRoot,'startup.json')
  const environment={...process.env,GENESIS_DATA_ROOT:process.env.GENESIS_MCP_DATA_ROOT,GENESIS_VIDEO_ADDON_ROOT:process.env.GENESIS_MCP_VIDEO_ADDON_ROOT}
- const {root,addonRoot}=installedLaunchRoots(startup,fallback,environment)
+ return {id,startup,...installedLaunchRoots(startup,fallback,environment)}
+}
+
+export function mcpPaths(){
+ const installationRoot=realpathSync(app.isPackaged?path.dirname(app.getPath('exe')):app.getAppPath())
+ const {id,startup,root,addonRoot}=mcpLaunchRoots(installationRoot)
  const setupApplying=recoverSetup(root)==='active'
  const configured=path.join(root,'setup','runtime.json'),runtimeConfiguration=existsSync(configured)?configured:startup
  // A live broker owns the brief publication transaction. Show setup and reuse

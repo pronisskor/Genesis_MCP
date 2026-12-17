@@ -115,13 +115,15 @@ class AppActions:
         defaults = dict(base if base is not None else self.projects.request_view(project).get(kind,{}))
         source_input_mode='start_end'
         if kind == 'video' and self.video_providers is not None:
-            target_id = raw.get('model_id', defaults.get('model_id', 'ltx-2.3'))
+            previous_model = defaults.get('model_id', 'ltx-2.3')
+            target_id = raw.get('model_id', self.video_providers.default_model_id if self.video_providers.h3_only else previous_model)
+            self.video_providers.check_model_id(target_id)
             if source_binding:
                 from genesis.materials.sources import video_material_request
                 caps=self.video_providers.get(target_id)['capabilities']
                 raw=video_material_request(raw,caps)
                 source_input_mode=caps.get('input_mode','start_end')
-            if target_id != defaults.get('model_id', 'ltx-2.3'):
+            if target_id != previous_model:
                 # Only inherited model-specific values change. Explicit patches below
                 # remain untouched and must pass the target provider's validation.
                 slots = project.requests.get('model_drafts')
@@ -168,6 +170,7 @@ class AppActions:
                     defaults['fps'] = caps['fps']
                 if not caps.get('negative_prompt', True):
                     defaults['negative_prompt'] = ''
+                defaults['model_id'] = target_id
         if kind=='image':
             defaults.pop('qwen',None)
             if defaults.get('model_id') not in (None,'z-image-turbo'):

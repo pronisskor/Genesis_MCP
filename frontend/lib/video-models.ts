@@ -6,6 +6,8 @@ export interface VideoCapabilities {
   fps: number|null; frame_grid?: {modulus:number;remainder:number}; continuation: boolean; upscale: number
   upscale_range?: {min:number;max:number;default:number;step:number;alignment:number}
   first_pass_steps?: {min:number;max:number;default:number;refine:number}
+  refine_steps?: {min:number;max:number;default:number}
+  workflow_defaults?: Pick<VideoRequest,'duration_seconds'|'seed'|'h3_randomize_seed'> & {resolution:Partial<VideoRequest['resolution']>}
 }
 export type VideoDraftCache=Map<string,VideoRequest>
 export const ltxVideoFields=['project_id','model_id','prompt','negative_prompt','duration_seconds','fps','seed','start_image_path','end_image_path','reference_image_paths','sampler','upscale_factor','resolution','image_interpolation','image_condition_strength'] as const

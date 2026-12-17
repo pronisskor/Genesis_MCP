@@ -1,12 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
-const {ROOT,toolchain}=require('../toolchain.cjs'),{closure}=require('./npm-closure.cjs'),{buildDesktop}=require('../build-desktop.cjs'),{buildFrontend}=require('../build-frontend.cjs'),{buildSetup}=require('../build-setup.cjs');
+const {pathToFileURL}=require('node:url');
+const {ROOT,toolchain}=require('../toolchain.cjs'),{closure}=require('./npm-closure.cjs'),{buildDesktop}=require('../build-desktop.cjs'),{buildFrontend}=require('../build-frontend.cjs');
 const shared=require('../../github-auto-update/build.cjs'),{stamp}=require('../../newpy/build.cjs');
 const sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 function copy(source,target,filter=()=>true){fs.mkdirSync(path.dirname(target),{recursive:true});fs.cpSync(source,target,{recursive:true,dereference:false,filter:(file)=>{assert(!fs.lstatSync(file).isSymbolicLink(),'Linked build input');return filter(file)}})}
 function inventory(folder,prefix=''){const result={};for(const row of fs.readdirSync(folder,{withFileTypes:true})){const name=prefix+row.name,file=path.join(folder,row.name);if(row.isDirectory())Object.assign(result,inventory(file,name+'/'));else result[name]=sha(file);}return result;}
 const productVersion=JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version;
 async function pack({version=productVersion,directory=path.join(ROOT,'build/mcp-release',Date.now()+''),compile=true,validationFeed}={}){
- if(fs.existsSync(directory))throw Error('Immutable packaging output exists');fs.mkdirSync(directory,{recursive:true});const tools=toolchain();if(compile){await buildDesktop({prepare:false});await buildFrontend();await buildSetup();}
+ if(fs.existsSync(directory))throw Error('Immutable packaging output exists');fs.mkdirSync(directory,{recursive:true});const tools=toolchain();if(compile){await buildDesktop({prepare:false});await buildFrontend();}
  const source=path.join(directory,'asar-source'),product=path.join(directory,'program'),app=path.join(product,'app'),resources=path.join(app,'resources');fs.mkdirSync(resources,{recursive:true});
  const approvedBase=path.resolve(ROOT,'../Genesis_newPY/build/result-identity-release/20261215.1797342957974/distribution/app');
  const base=fs.existsSync(approvedBase)?approvedBase:path.dirname(tools.require('electron'));assert.equal(tools.require('electron/package.json').version,'41.0.2');
@@ -23,10 +24,12 @@ async function pack({version=productVersion,directory=path.join(ROOT,'build/mcp-
  closure(ROOT,['@modelcontextprotocol/server','zod'],resources);
  const setup=path.join(resources,'setup');fs.mkdirSync(setup);copy(path.join(ROOT,'scripts/mcp/distribution'),setup,file=>/\.(?:mjs|json|ps1)$/.test(file)||fs.statSync(file).isDirectory());
  fs.writeFileSync(path.join(setup,'setup-provider.mjs'),"export {dispatch,busy} from './installer.mjs';export {onStart,update,restoreInstalledComponents} from './updater.mjs';\n");
+ const provider=await import(pathToFileURL(path.join(setup,'setup-provider.mjs')).href);
+ for(const method of ['dispatch','busy','onStart','update','restoreInstalledComponents'])assert.equal(typeof provider[method],'function');
  fs.writeFileSync(path.join(resources,'update-release.json'),JSON.stringify({...build,track:'mcp',releaseTrack:'minimax-h3-16gb',automatic_updates:true,...(validationFeed?{validation_only:true,validation_feed:validationFeed}:{})}));
  fs.writeFileSync(path.join(app,'startup.json'),JSON.stringify({schema_version:1}));
  // No old Python, Torch, model weights, private connections, or preserved SDK UI.
- const rows=inventory(product);for(const name of Object.keys(rows)){if(name.startsWith('app/resources/notices/'))continue;assert(!/(?:^|\/)(?:python(?:w)?\.exe|torch|models|vendor|connections)(?:\/|$)|^app\/resources\/runtime\//i.test(name),'Unexpected bundled runtime: '+name);}
+ const rows=inventory(product);for(const name of Object.keys(rows)){if(name.startsWith('app/resources/notices/'))continue;assert(!/(?:^|\/)(?:python(?:w)?\.exe|node\.exe|torch|models|vendor|connections)(?:\/|$)|^app\/resources\/runtime\//i.test(name),'Unexpected bundled runtime: '+name);}
  const manifest={schema_version:1,product:'com.genesis.mcp',version,repository:'pronisskor/Genesis_MCP',files:rows,automatic_updates:true};fs.writeFileSync(path.join(product,'PROGRAM.json'),JSON.stringify(manifest,null,2));
  const zip=path.join(directory,`Genesis-MCP-${version}-program.zip`),powershell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
  const zipped=cp.spawnSync(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'zip-program.ps1'),'-Source',product,'-Destination',zip],{windowsHide:true,encoding:'utf8'});if(zipped.status!==0)throw Error(zipped.stderr);

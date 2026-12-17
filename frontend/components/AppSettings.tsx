@@ -12,7 +12,15 @@ export function AppSettings({health,prefs,onChange,onClose,initialTab='general',
   const [directory,setDirectory]=useState<string|null>(null),[outputReady,setOutputReady]=useState(false),[info,setInfo]=useState<AboutInfo|null>(null)
   const [folderInput,setFolderInput]=useState('')
   const [error,setError]=useUiMessage(),[notice,setNotice]=useUiMessage()
-  useEffect(()=>{let live=true;void Promise.all([api<{directory:string|null}>('/preferences/output'),window.genesis?.about()]).then(([output,about])=>{if(live){setDirectory(output.directory);setFolderInput(output.directory||'');setOutputReady(true);setInfo(about||null)}}).catch(()=>{if(live)setError(uiText('설정을 불러오지 못했습니다.'))});return()=>{live=false}},[])
+  useEffect(()=>{let live=true;void window.genesis?.about().then(about=>{if(live)setInfo(about)}).catch(()=>{if(live)setError(uiText('앱 정보를 불러오지 못했습니다.'))});return()=>{live=false}},[setError])
+  useEffect(()=>{
+    if(health.status!=='ready'||health.backend_ready===false)return
+    let live=true
+    void api<{directory:string|null}>('/preferences/output').then(output=>{
+      if(live){setDirectory(output.directory);setFolderInput(output.directory||'');setOutputReady(true)}
+    }).catch(()=>{if(live)setError(uiText('저장 폴더 설정을 불러오지 못했습니다.'))})
+    return()=>{live=false}
+  },[health.status,health.backend_ready,setError])
   async function act(work:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await work()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
   function change(patch:Partial<AppPreferences>){void act(()=>onChange(patch))}
   async function saveFolder(value:string|null){const saved=await api<{directory:string|null}>('/preferences/output',{directory:value},'PUT');setDirectory(saved.directory);setFolderInput(saved.directory||'');setNotice(uiText('설정이 저장되었습니다.'))}
