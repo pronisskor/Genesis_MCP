@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 1,
+  "purpose": "SC08 protected LTX PY snapshot and frozen Pyright diagnostic-count baseline",
+  "sourceEvidence": {
+    "repository": "floleehubby/ltx_py",
+    "workflowRunId": 33174221766,
+    "typecheckJobId": 98858565231,
+    "mergeCommit": "ef6d897853e7ead6bb2a7cd5705b12c0945b294b",
+    "baseCommit": "8d07e526a94c295f6d6f40ddcf100e7ebb1f4fe7",
+    "headCommit": "a6c6c5c4214c2336f5f636e3082ce6388082e397",
+    "pyrightVersion": "1.1.408",
+    "pyrightConfigPythonVersionAtSourceRun": "3.12",
+    "uvPythonVersionAtSourceRun": "3.13.12",
+    "note": "SC06 later aligns pyrightconfig to 3.13; any count increase under the aligned config remains a failure pending ownership analysis."
+  },
+  "revalidationEvidence": {
+    "approvedAt": "2026-09-10",
+    "reason": "Run #2 Case B cross-platform and GitHub hosted-runner-image baseline envelope revalidation",
+    "pythonVersion": "3.13.12",
+    "pyrightVersion": "1.1.408",
+    "protectedFileCount": 69,
+    "protectedSourceChanged": false,
+    "run2WorkflowRunId": 34462989263,
+    "run2PyrightFailedJobId": 102824929525,
+    "run2WindowsTestsFailedJobId": 102824929418,
+    "pyrightRerunPassedJobId": 102867779668,
+    "oldUbuntuRunner": {
+      "osVersion": "24.04.4",
+      "imageVersion": "20260831.293.1",
+      "ggufComponents": {
+        "errors": 57,
+        "warnings": 2
+      },
+      "result": "failed frozen per-file baseline by one warning"
+    },
+    "newUbuntuRunner": {
+      "osVersion": "24.04.5",
+      "imageVersion": "20260907.300.1",
+      "p1": {
+        "errors": 614,
+        "warnings": 9
+      },
+      "result": "passed frozen per-file baseline on the same commit and frozen dependency set"
+    },
+    "windowsObservedEnvelope": {
+      "ggufComponents": {
+        "errors": 57,
+        "warnings": 2
+      },
+      "memoryProbe": {
+        "errors": 9,
+        "warnings": 0
+      },
+      "memoryProbeAdditionalDiagnostic": "reportAttributeAccessIssue for os.sysconf on Windows static analysis"
+    },
+    "ggufSecondWarningIdentity": "not emitted by the existing failed-job verifier output; intentionally not guessed",
+    "policy": "Per-file baseline values are the maximum counts directly observed across supported CI host environments; any count above this envelope still fails."
+  },
+  "protectedSnapshotUpdate": {
+    "date": "2026-10-02",
+    "task": "GTV04-T12 approved LTX 2.3 compatibility repair",
+    "sourceCommit": "863311726272a1e13f3f44af3567097226264350",
+    "reason": "Load existing LTX 2.3 GGUF connectors and original decoder weights using pinned 2.3 configs and conversions",
+    "pyrightBaselineChanged": false,
+    "changedFiles": [
+      "backend/ltx_py_engine/generation/ltx_common/gguf_components.py",
+      "backend/ltx_py_engine/generation/ltx_common/ltx23_checkpoint.py",
+      "backend/ltx_py_engine/resources/config/ltx-2.3/connectors/config.json",
+      "backend/ltx_py_engine/resources/config/ltx-2.3/latent_upsampler/config.json",
+      "backend/ltx_py_engine/resources/config/ltx-2.3/transformer/config.json",
+      "backend/ltx_py_engine/resources/config/ltx-2.3/vae/config.json",
+      "backend/ltx_py_engine/resources/config/ltx-2.3/vocoder/config.json",
+      "backend/ltx_py_engine/resources/config/ltx-8gb-runtime.json",
+      "backend/ltx_py_engine/resources/manifests/ltx-2.3-runtime-support.approved.json"
+    ]
+  },
+  "ownership": {
+    "P1": "backend/ltx_py_engine/** \u2014 absolute protected LTX PY internals",
+    "P2": "Desktop\u2194LTX PY integration service/handler layer",
+    "P3": "runtime/model integration layer",
+    "P4": "DT/CPU/backend test code",
+    "P5": "existing Desktop backend other"
+  },
+  "pyrightBaseline": {
+    "overall": {
+      "errors": 789,
+      "warnings": 13
+    },
+    "categories": {
+      "P1": {
+        "errors": 615,
+        "warnings": 10
+      },
+      "P2": {
+        "errors": 10,
+        "warnings": 0
+      },
+      "P3": {
+        "errors": 28,
+        "warnings": 0
+      },
+      "P4": {
+        "errors": 136,
+        "warnings": 3
+      },
+      "P5": {
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    "files": {
+      "backend/ltx_py_engine/core/windows_job_object.py": {
+        "category": "P1",
+        "errors": 104,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/backend.py": {
+        "category": "P1",
+        "errors": 20,
+        "warnings": 2,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/base_adapter.py": {
+        "category": "P1",
+        "errors": 21,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/bindings_loader.py": {
+        "category": "P1",
+        "errors": 38,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_adapter.py": {
+        "category": "P1",
+        "errors": 23,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/comfy_strategy.py": {
+        "category": "P1",
+        "errors": 13,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/conditioning.py": {
+        "category": "P1",
+        "errors": 3,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/desktop_runtime.py": {
+        "category": "P1",
+        "errors": 6,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/direct_strategy.py": {
+        "category": "P1",
+        "errors": 59,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/engine.py": {
+        "category": "P1",
+        "errors": 16,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/execution_metadata.py": {
+        "category": "P1",
+        "errors": 1,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/execution_policy.py": {
+        "category": "P1",
+        "errors": 13,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_components.py": {
+        "category": "P1",
+        "errors": 57,
+        "warnings": 2,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_job.py": {
+        "category": "P1",
+        "errors": 13,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_media.py": {
+        "category": "P1",
+        "errors": 11,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_models.py": {
+        "category": "P1",
+        "errors": 13,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_output.py": {
+        "category": "P1",
+        "errors": 8,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_prompt.py": {
+        "category": "P1",
+        "errors": 9,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_runtime.py": {
+        "category": "P1",
+        "errors": 21,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_sampling.py": {
+        "category": "P1",
+        "errors": 27,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/gguf_strategy.py": {
+        "category": "P1",
+        "errors": 15,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/i2v_preprocessing.py": {
+        "category": "P1",
+        "errors": 17,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/keyframe_conditioning.py": {
+        "category": "P1",
+        "errors": 3,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/memory_cleanup.py": {
+        "category": "P1",
+        "errors": 2,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/memory_manager.py": {
+        "category": "P1",
+        "errors": 0,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/memory_probe.py": {
+        "category": "P1",
+        "errors": 9,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/memory_resources.py": {
+        "category": "P1",
+        "errors": 14,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/nag.py": {
+        "category": "P1",
+        "errors": 14,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/output_validation.py": {
+        "category": "P1",
+        "errors": 19,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/quantized_text.py": {
+        "category": "P1",
+        "errors": 19,
+        "warnings": 3,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/generation/ltx_common/safetensors_reader.py": {
+        "category": "P1",
+        "errors": 22,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/ltx_py_engine/modeling/model_provenance.py": {
+        "category": "P1",
+        "errors": 5,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/runtime_config/ltx_py_model_store.py": {
+        "category": "P3",
+        "errors": 27,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/runtime_config/model_download_specs.py": {
+        "category": "P3",
+        "errors": 1,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/service.py": {
+        "category": "P2",
+        "errors": 10,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_desktop_input_adapter.py": {
+        "category": "P4",
+        "errors": 7,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt03_dt04_attachment.py": {
+        "category": "P4",
+        "errors": 18,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt06_start_end_video_request.py": {
+        "category": "P4",
+        "errors": 2,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt07_model_store.py": {
+        "category": "P4",
+        "errors": 6,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt08_runtime_dependencies.py": {
+        "category": "P4",
+        "errors": 1,
+        "warnings": 0,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt09_progress_cancel.py": {
+        "category": "P4",
+        "errors": 34,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      },
+      "backend/services/ltx_py_generation/tests/test_dt10_result_lifecycle.py": {
+        "category": "P4",
+        "errors": 68,
+        "warnings": 1,
+        "mainRelative": "existing",
+        "planOwned": false,
+        "modifyPolicy": "NO for baseline diagnostic; SC09 only for a separately proven new plan-owned diagnostic"
+      }
+    },
+    "rule": "Existing counts are public. A per-file error or warning count increase fails. Baseline changes require owner approval. Strict mode is not relaxed."
+  },
+  "protectedFiles": {
+    "backend/ltx_py_engine/__init__.py": "b87fca28e7da3578c524e6104fc5574665a724e4d151bf7279bad03f789af2f2",
+    "backend/ltx_py_engine/contracts/__init__.py": "edd766062d93eb776f30713e7bec243294b982b14a6f880c94101580e086038e",
+    "backend/ltx_py_engine/contracts/engine_adapter_types.py": "da14ffd1696963803af342c68c78ff2d787012f7da2b5240162704552134fd46",
+    "backend/ltx_py_engine/core/__init__.py": "b466e53dcbbf24cd4a764db74d2d73353537587759439c632e9b513fae98ff0b",
+    "backend/ltx_py_engine/core/owned_subprocess.py": "b3528a32e9ddd3bd8c4f8d1b7764813835cefd26240767159be51bd7d5a9a844",
+    "backend/ltx_py_engine/core/process_identity.py": "22ac6ff1157446602a2a9311f096850e3ad9326a7efa429ca17f1e5ec78d5bc5",
+    "backend/ltx_py_engine/core/video_media_probe.py": "b0f9d883287ba8d3711fe6ca55ad20d60af82ca96ce21cbd21a3f245486f1d74",
+    "backend/ltx_py_engine/core/windows_job_object.py": "de592977270833e2302b4ceaeb9d8db951b1980503cd4bfc3fc153629d3616ef",
+    "backend/ltx_py_engine/generation/__init__.py": "de700655f2dcd944f6d6bb02e22f3d1d23e47de6d05ae8131f12ca3ca0951164",
+    "backend/ltx_py_engine/generation/backend.py": "2116b4d98d65dbea4d0b19a112a56c3c45029b36e5975aa95fb6128dfb62015b",
+    "backend/ltx_py_engine/generation/base_adapter.py": "ed2eb45a3456c75d854a31e8ef0442363e61f2fd825bc9e6f774dea6f622e2bf",
+    "backend/ltx_py_engine/generation/bindings_loader.py": "69933d9f7c95da87bd6e9f4b030a36fac4b87e547aa7d1cc0785393267032794",
+    "backend/ltx_py_engine/generation/ltx_adapter.py": "0f7cd3d2c500c2389ce8d4459796db94a720fac1d7e1bd36cf0db1787f3e9c71",
+    "backend/ltx_py_engine/generation/ltx_common/__init__.py": "d87c6fcedb0f80bbe851fc4fc1874abdd7e54d41eb45e002c5cb2c7f9d5a36f8",
+    "backend/ltx_py_engine/generation/ltx_common/block_streamer.py": "1da0d6cc1f673b2edbb4fcfe81e99a24a001dda78ef352e207f971dd16b22f3c",
+    "backend/ltx_py_engine/generation/ltx_common/comfy_strategy.py": "bc36db2618ea6070d008961658cde04c9e4687ef89b1dd32c5530b9144c1ee3d",
+    "backend/ltx_py_engine/generation/ltx_common/conditioning.py": "99e70ee64e1a9a061cbd0b04c9a1ed17b3028f6583dcde21390d2fd70ebfed83",
+    "backend/ltx_py_engine/generation/ltx_common/desktop_runtime.py": "9c21296e6a9e6e1a55e608a70784f900f999445e9f9130e9a81c242e21e55a6e",
+    "backend/ltx_py_engine/generation/ltx_common/direct_strategy.py": "d426872851f87db861fbd6200d1bd4e0e6c7fb4b0069b06658d1d73a05199284",
+    "backend/ltx_py_engine/generation/ltx_common/engine.py": "55201ab9c7654be5eb276b46798dc8a8611540a77f0873f5025e350ec1b39929",
+    "backend/ltx_py_engine/generation/ltx_common/execution_metadata.py": "444f679f461b7e2d1774a6b522b8039fabffa2988b1c952b3e87aaad1aee6426",
+    "backend/ltx_py_engine/generation/ltx_common/execution_policy.py": "b5a0214a7266bd78069620628beef055bd12714749067a5b732998daadb55430",
+    "backend/ltx_py_engine/generation/ltx_common/frame_grid.py": "e5507409e49a8ddee79350d4d9f4d7e52d2a96e195d90d6b2a1cf69c46ad59a6",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_components.py": "33e75404fdb7b3e7d69713abd1d57cee2cb32da50c8ea22814c9604528775480",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_decode.py": "343cd87c877153567db0948583a22c94b90cfb916335dc3165bdd52d1a8b5bbc",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_job.py": "20f3b5212af8b0006100e6228600d3461f6a7ff4014f0014b6440781d4a2be24",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_media.py": "5d1423a24e67c89b0ef462211d1a3975ce07bc1d5461088d3718d38cbb8fef60",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_models.py": "9a8a7b27ad87c2d69a4e4bff37860abe110da5339f014dd7c892e906dbf194bd",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_output.py": "af8f98442258239c58c369ee9ca4cc5bfdb43b13983bcffda4c9d19a6540cd32",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_prompt.py": "7accbda1afe7f0117dba298d5d131d16e689dddf6eaa108c725082b07361b1cf",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_reader.py": "ac2a2953b293df94840e64a8278fa19e3eaee1f0a0e0c5bb39c983927ad76601",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_runtime.py": "c202b8e7246cbd24d1a9c5a1c55c28fa9a9cf30c1b7f4e4f64d723809653ebee",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_sampling.py": "900887ada4fd198f664f124db82aa77e3cf4731fa9e9049f3887ddadaf644601",
+    "backend/ltx_py_engine/generation/ltx_common/gguf_strategy.py": "8a81d6cbf4c3fbc3cdbb8e1165a944b3886153564024ad8990e988bcbb484448",
+    "backend/ltx_py_engine/generation/ltx_common/i2v_latents.py": "b472367ec3f32cf82951e8053bc45a9f3bc12e9cfd1b0b71c899bb50b9b09835",
+    "backend/ltx_py_engine/generation/ltx_common/i2v_preprocessing.py": "4936c213d605ef5044d373a0a3bcc1a59c5825157d3202f1b76064a2807c2ba4",
+    "backend/ltx_py_engine/generation/ltx_common/i2v_profiles.py": "27d6be370bc5046caa108ae8deb74228284f6ecc4888d136b17907c52ddf246f",
+    "backend/ltx_py_engine/generation/ltx_common/image_preprocessing.py": "35394c6d894af2d62ab3d788e2966f735224e5b6fb1035926cc20229e2becb85",
+    "backend/ltx_py_engine/generation/ltx_common/keyframe_conditioning.py": "0f3da5df8382a3833716724dd8244656572be598b01685dfb7f89c7c5c64da5d",
+    "backend/ltx_py_engine/generation/ltx_common/memory_budget.py": "8eab34d7a976a8cc0195e2a2f4d72ffbe2554347d0704f07715fa319f7fb2e4b",
+    "backend/ltx_py_engine/generation/ltx_common/memory_cleanup.py": "9f9ea683fa11c964778ab23c2c6c31a3905ee3b0deca65d89d3d23aafe8114f5",
+    "backend/ltx_py_engine/generation/ltx_common/memory_estimates.py": "fb97e8545438afc7e4967d21e35200c96a0f7ffc107d1d9118093f1a56b550c0",
+    "backend/ltx_py_engine/generation/ltx_common/memory_manager.py": "53781dea62e0bf4b83d756eca8ffa63ea7cfe2553366709d63fe77ea70948a1b",
+    "backend/ltx_py_engine/generation/ltx_common/memory_probe.py": "dfe648a08d2860ff87c4a711bdb3ffa184f2090ab5bef05c867c792b4caee558",
+    "backend/ltx_py_engine/generation/ltx_common/memory_resources.py": "9b060a257e4b62f45fba202181ebbf7ecfb80898bd8c126d074d69310774454a",
+    "backend/ltx_py_engine/generation/ltx_common/memory_types.py": "a478b88abd30d36c6dd1aed9209e1680215d8798ac90f69526e3acb5a58015e9",
+    "backend/ltx_py_engine/generation/ltx_common/nag.py": "a1e27629babd8ba5f6cc5f54157099db9e747d359d2c8fb124bcf7a50139103a",
+    "backend/ltx_py_engine/generation/ltx_common/output_cleanup.py": "376ea607c61b95bc104ad88d3fdb1f6b3c8289888cba7a3e9764e3843afd9494",
+    "backend/ltx_py_engine/generation/ltx_common/output_validation.py": "6470e3942f725d87c6f89e967363049cda1814d5d989fcfdb725844b6ae97a05",
+    "backend/ltx_py_engine/generation/ltx_common/profile_selector.py": "96705df98ceb88519d38fa92430add1bce07d8df15fe75678df812086c959a7b",
+    "backend/ltx_py_engine/generation/ltx_common/quality_profiles.py": "03b5065be3582f96e0530bc4d95947aa542874192f63d191c31a687eb68be4af",
+    "backend/ltx_py_engine/generation/ltx_common/quantized_text.py": "657fd92e16a1d91c267d8f625a42c6e9ab8044cb6277d4c4e3a9311726ab1744",
+    "backend/ltx_py_engine/generation/ltx_common/runtime_cancellation.py": "8601ed59cc9b5ca4905772692576fded2421146a1fca616c36b5f0c3ab6efca5",
+    "backend/ltx_py_engine/generation/ltx_common/runtime_failures.py": "1f6f0cb970dd8f4a8dc8cd96e3d7ea13affe2a9b8ce43deb1930fb98588ef650",
+    "backend/ltx_py_engine/generation/ltx_common/safetensors_reader.py": "f86408b7d3f8c59075bab6139fe042252238b954b5a166ecc2192b6f7c53e0e0",
+    "backend/ltx_py_engine/generation/ltx_common/start_end_policy.py": "ac7224ee8421f1a5608efed3f09fe472c2c418ce7f30457df4daa4c0ae648f13",
+    "backend/ltx_py_engine/generation/ltx_common/start_end_preprocessing.py": "18fdecb364839cd9bde585ed5aadac5f7292b1eb34f5800c3aacb2b0715f2d4e",
+    "backend/ltx_py_engine/generation/ltx_common/start_end_profiles.py": "e940851ac615490292b4db8644ad6a6eba1a4950f04e8d576818526e67d5acf5",
+    "backend/ltx_py_engine/generation/ltx_common/strategy.py": "b9af4447f2654ac57b76c1ea0c7981c906b3a98cca34dc704943698d4dbe6c1b",
+    "backend/ltx_py_engine/modeling/__init__.py": "5bbe4c37b0051046ff1f25ea2ed48e15c355d860de31d37c5bf3592298b8ffc0",
+    "backend/ltx_py_engine/modeling/model_catalog.py": "2b0764c665c7d296c2052d20cc823429c026a851e1089fcbd6c95f926625dfeb",
+    "backend/ltx_py_engine/modeling/model_provenance.py": "35f7ca34e3b7d70a792fb0b80601fca940feca02e9c84cb6991cc9b3357a57a6",
+    "backend/ltx_py_engine/resources/bindings/generation/comfy_ltx_v1.json": "2678b1a92292229616cb4cb7ea49571f15bd9aa8c177302a853af9d0d01ef13f",
+    "backend/ltx_py_engine/resources/config/ltx-8gb-model-bundle.json": "647fe0d0238b1bac92728c340db082bf0f527f16acd1fbb8441cb006f03d4881",
+    "backend/ltx_py_engine/resources/config/ltx-8gb-runtime.json": "2b1b892ac51ee19d26eaf69240b4b092e3ca546c6d69eeecd635a04d76785798",
+    "backend/ltx_py_engine/resources/config/model-trust-policy.json": "7e437c80cd944e972e96245277cbc723f3ae5bd4c74cf508ebdec3ede2484de0",
+    "backend/ltx_py_engine/resources/defaults/generation/comfy_ltx_v1.defaults.json": "eb4de04c1e38e779175efefe2f2c55db793a022ee1e8bb03afce0c11977061ea",
+    "backend/ltx_py_engine/resources/manifests/ltx-8gb-model-lock.approved.json": "14c91f7d4344b149ceca70cb20abf202e94e13763d99af71469c04b760b72697",
+    "backend/ltx_py_engine/resources/manifests/ltx-2.3-runtime-support.approved.json": "1389a990056b8574bfa4f44f11af54ce13df904ba1c878d522724a8f2356f0c3",
+    "backend/ltx_py_engine/resources/workflows/generation/comfy_ltx_v1.api.json": "4e8091a2c6bb1be9fe08b7c20efda5d6976c94e595b91752ada147eb66530d16",
+    "backend/ltx_py_engine/resources/config/ltx-2.3/transformer/config.json": "b80dfd0c03604fe0e6765c6fe25e068121def4605d45808755db30c286a2f97a",
+    "backend/ltx_py_engine/generation/ltx_common/ltx23_checkpoint.py": "681ea1bea30dcfcfd76213f4a3b8ab1866572efc5d849ea87e5708bf68b2f912",
+    "backend/ltx_py_engine/resources/config/ltx-2.3/vae/config.json": "52b1f7aca8e2e6ac57f4db409fc63a8fe3471b9fa75e8ff55e60d196d5dbac43",
+    "backend/ltx_py_engine/resources/config/ltx-2.3/vocoder/config.json": "284e322a17201114c976322b0e68e67e2b67387147aed95484977033cb961c3c",
+    "backend/ltx_py_engine/resources/config/ltx-2.3/latent_upsampler/config.json": "4b6b95fbb633b6c79ceffee7e295f26baac4821c5624306dac78f4e25ad9b7da",
+    "backend/ltx_py_engine/resources/config/ltx-2.3/connectors/config.json": "06e6ef5c163eee445cffc8b20657a05f1fe169b707d223dfe5fc31fde9a8dab7"
+  },
+  "approvedSpeedSourceUpdate": {
+    "date": "2026-10-03T12:07:32.460027+00:00",
+    "plan": "plan-20261003-owner-workflow-speed-v2",
+    "task": "TASK-02",
+    "changes": [
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/gguf_components.py",
+        "beforeSha256": "e8058976a81476934925e5b332b2476b5cc4d0ee5531f77987e9938f555e52e7",
+        "actualSha256": "33e75404fdb7b3e7d69713abd1d57cee2cb32da50c8ea22814c9604528775480"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/gguf_prompt.py",
+        "beforeSha256": "f714d1a66c8ae62cf5cb8ce52f4e663e6a0865a0dd864ae9facc78b963ba4e3d",
+        "actualSha256": "7accbda1afe7f0117dba298d5d131d16e689dddf6eaa108c725082b07361b1cf"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/gguf_runtime.py",
+        "beforeSha256": "c19c69c95b657c7fabfe7c57c5283dafb2f49d647f1e169d90ff731bb0e2a697",
+        "actualSha256": "c202b8e7246cbd24d1a9c5a1c55c28fa9a9cf30c1b7f4e4f64d723809653ebee"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/gguf_sampling.py",
+        "beforeSha256": "f108576f7b260f15e7f13b357d0321ce216a2f60a432e331a60c357c2f5639ab",
+        "actualSha256": "900887ada4fd198f664f124db82aa77e3cf4731fa9e9049f3887ddadaf644601"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/memory_cleanup.py",
+        "beforeSha256": "3baf575aaef28b0281097eb712f02ab431bfd744eae64253354bbd9e6c018202",
+        "actualSha256": "9f9ea683fa11c964778ab23c2c6c31a3905ee3b0deca65d89d3d23aafe8114f5"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/memory_manager.py",
+        "beforeSha256": "88611024a8ef5eb02383290548f93ae0f23f1220f5cce1e25a4668acd8953b64",
+        "actualSha256": "53781dea62e0bf4b83d756eca8ffa63ea7cfe2553366709d63fe77ea70948a1b"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/memory_resources.py",
+        "beforeSha256": "60598fed3428dc41cc915f72e6ecc2fd5cd878ea3379a584f43b4eb34030423b",
+        "actualSha256": "9b060a257e4b62f45fba202181ebbf7ecfb80898bd8c126d074d69310774454a"
+      },
+      {
+        "file": "backend/ltx_py_engine/generation/ltx_common/quantized_text.py",
+        "beforeSha256": "9c48066041da4f19e9741dabfe3880bca4c0233e01bf3592111affe8d1f4f298",
+        "actualSha256": "657fd92e16a1d91c267d8f625a42c6e9ab8044cb6277d4c4e3a9311726ab1744"
+      }
+    ],
+    "reason": "Previously approved exact first-generation model loading, block streaming and lifecycle improvements; recent trial candidates remain helper-only",
+    "pyrightBaselineChanged": false,
+    "sourceTestEvidence": "TASK-02/required-cpu-regression.log (82 passed)",
+    "goalAchieved": false,
+    "formalTaskVerificationPending": true
+  }
+}

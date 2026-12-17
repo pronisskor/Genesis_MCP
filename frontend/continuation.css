@@ -1,0 +1,19 @@
+.resource-strip-space{display:flex;align-items:center;height:auto;padding:9px 28px;border-bottom:1px solid transparent;font-size:11px;line-height:normal;flex-shrink:0;pointer-events:none}
+.resource-strip-space:before{content:"PC 전체 CPU GPU RAM";visibility:hidden}
+html[lang=en] .resource-strip-space:before{content:"PC total CPU GPU RAM"}
+.header-status-label{display:flex;align-items:center;gap:7px}
+.continue-video-button{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:5px 9px;white-space:nowrap}
+.continuation-modal h2{display:flex;align-items:center;gap:8px}
+.continuation-modal textarea{width:100%;font-size:12px;margin-bottom:16px}
+.continuation-tabs{display:flex;gap:6px;margin:16px 0}.continuation-tabs button{flex:1;border:1px solid var(--border,#dce1ed);border-radius:8px;padding:10px;color:inherit;background:transparent;font-size:12px}.continuation-tabs button[aria-selected=true]{background:#6976d5;color:#fff;border-color:#6976d5}.continuation-tabs button:focus-visible{outline:2px solid #8794fa;outline-offset:2px}
+.continuation-modal{max-height:90vh;overflow-y:auto}.continuation-modal section[hidden]{display:none}.result-card.continuation-selected{outline:2px solid #7c88ec;outline-offset:2px}.agent-continuation-source{font-size:11px;color:var(--secondary,#758198);padding:8px 14px;border-bottom:1px solid var(--border,#dce1ed);overflow-wrap:anywhere}
+.continuation-source{display:flex;flex-direction:column;gap:5px;background:#f1f3f8;border-radius:8px;padding:10px 12px;margin-bottom:18px;font-size:11px;color:#758198;overflow-wrap:anywhere}
+.continuation-source strong{font-weight:500}.continuation-source span{font-variant-numeric:tabular-nums}
+.continuation-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;color:#758198;font-size:11px}
+.continuation-controls input,.continuation-controls select{display:block;width:100%;margin-top:7px;min-width:0;font-size:12px}
+.continuation-controls small{display:block;margin-top:4px}
+html[data-theme=dark] .continuation-source{background:var(--raised);color:var(--secondary)}
+.modal.h3-continuation-modal{position:fixed;inset:0;margin:auto;border:0;max-width:calc(100vw - 32px);color:inherit}
+.h3-continuation-modal::backdrop{background:#080b148c}
+.h3-continuation-modal .continuation-controls{grid-template-columns:1fr 1fr}
+@media(max-width:1000px){.resource-strip-space{padding:8px 16px;font-size:10px}}

@@ -1,0 +1,8 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
+module.exports=async function({ROOT,out}){
+ const load=p=>import(pathToFileURL(path.join(ROOT,p)).href),{ServiceBroker}=await load('mcp/service/broker.mjs'),{writePrivate}=await load('mcp/service/layout.mjs'),{Client}=await load('node_modules/@modelcontextprotocol/client/dist/index.mjs'),{StdioClientTransport}=await load('node_modules/@modelcontextprotocol/client/dist/stdio.mjs');
+ const configuration={installationRoot:ROOT,dataRoot:path.join(out,'expiry-fixture'),code:path.join(ROOT,'backend'),serviceNode:require('../../../scripts/mcp/node-runtime.cjs').selected()};
+ const broker=new ServiceBroker(configuration,{leaseMilliseconds:50,idleMilliseconds:60000});await broker.start();writePrivate(broker.paths.configuration,configuration);const grant=broker.grants.create({name:'expired-session-only',projects:[],features:[],rights:['read']}),client=new Client({name:'expiry-proof',version:'1'},{logger:{debug(){},warn(){}}});
+ try{await client.connect(new StdioClientTransport({command:configuration.serviceNode.executable,args:[path.join(ROOT,'mcp/stdio.mjs'),'--config',broker.paths.configuration,'--grant-id',grant.id],env:{...process.env,GENESIS_MCP_GRANT_TOKEN:grant.grant_token},stderr:'pipe'}));await new Promise(r=>setTimeout(r,1200));const reply=await client.callTool({name:'genesis_status',arguments:{}});assert.equal(reply.structuredContent.error.code,'PERMISSION_DENIED');return {expired_session_error_correct:true};}
+ finally{await client.close();await broker.close();}
+};

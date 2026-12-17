@@ -1,0 +1,5 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{ROOT}=require('./toolchain.cjs');
+const expected=JSON.parse(fs.readFileSync(path.join(ROOT,'backend/genesis/video/minimax_h3/resources/newpy-profile.json'))).core_identity_sha256;
+const todo=[[path.resolve(ROOT,'../Genesis_newPY'),0]],skip=new Set(['node_modules','.git','.code-edit','.code-edit-plan','runtime','Lib','models','app-data','data','local-assets','graphify-out','__pycache__','ComfyUI','ComfyUI-Manager','logs']);let checked=0,found=[];
+while(todo.length){const [dir,depth]=todo.shift();if(++checked>40000)throw Error('Bounded fixture lookup exhausted');const file=path.join(dir,'h3-core-identity.json');if(fs.existsSync(file)&&crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')===expected)found.push(dir);if(depth>=8)continue;for(const row of fs.readdirSync(dir,{withFileTypes:true})){if(row.isDirectory()&&!skip.has(row.name)&&!row.isSymbolicLink())todo.push([path.join(dir,row.name),depth+1]);}}
+console.log(JSON.stringify({expected,checked,found},null,2));

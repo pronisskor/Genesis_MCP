@@ -1,0 +1,16 @@
+export const continuationStrings:Record<string,string>={
+ '마지막 화면을 참조해 MiniMax H3로 새 장면을 만들고 원본 영상에 연결합니다.':'Use the last frame as a MiniMax H3 reference and join the new scene to the original video.',
+ '프롬프트에서 마지막 화면은 {0}로 참조할 수 있습니다.':'Refer to the last frame as {0} in the prompt.',
+ '프롬프트와 시드를 확인하세요.':'Check the prompt and seed.',
+ '에이전트에게 요청하기':'Ask agent','프롬프트 직접 입력':'Enter prompts','이어서 만들기 방식':'Continuation method',
+ '어떻게 이어질까요?':'How should the scene continue?','이어질 동작을 설명하면 프롬프트를 작성하고 생성합니다.':'Describe what happens next. The agent writes the prompts and starts generation.',
+ '기준 영상':'Source video','요청하고 생성':'Request and generate','요청 처리 중…':'Processing request…','같은 요청 다시 확인':'Check the same request again',
+ '생성을 시작하지 못했습니다. 설정과 생성 상태를 확인하세요.':'Could not start generation. Check settings and the current job.',
+ '요청 결과를 확인하지 못했습니다. 다시 누르면 같은 요청을 확인합니다.':'Could not confirm the result. Retry to check the same request.',
+ '응답 연결이 끊겨 같은 요청의 상태를 계속 확인하고 있습니다.':'The response connection was lost. Still checking the same request.',
+ '이어서 만들기':'Continue video','마지막 화면을 시작으로 새 장면을 만들고 원본 영상에 연결합니다.':'Create the next scene from the last frame and join it to the original video.',
+ '이어질 장면':'Next scene','추가 영상 길이':'Added duration','생성하고 연결':'Generate and join','원본 확인 중':'Checking source',
+ '온도':'Temperature','측정 불가':'Unavailable','지원 안 됨':'Not supported',
+ '온도 지원 안 됨':'Temperature unavailable on this device','온도 측정 불가':'Temperature reading unavailable',
+ '온도는 확인 가능한 센서만 표시합니다':'Temperatures are shown only for available sensors',
+}

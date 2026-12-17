@@ -1,0 +1,6 @@
+{
+  "README.md": "# Genesis MCP\n\nGenesis_newPY 0.2.8에서 분리한 로컬 MCP 개발 사본입니다. 원본 설치본과 생성 엔진을 보존하면서 사용자의 외부 에이전트가 생성·목록·진행·취소·결과 및 별도 HyperFrames 편집을 제어하는 구조를 개발합니다.\n\n구현 범위와 실제 검증 상태는 [MCP 작업 기록](docs/mcp/README.md)과 [현재 상태](docs/mcp/STATUS.json)를 확인하세요. 코드나 메뉴가 있다는 이유로 실행 검증이 끝난 것으로 보지 않습니다.\n\n모델·Python·Torch·개인 프로젝트는 소스에 포함하지 않습니다. 프로그램 설치 후 필요한 기능의 실행환경과 모델을 선택 설치하는 방향입니다. 사용 안내와 배포 검증은 구현 단계의 기록에 연결합니다.\n",
+  "HANDOFF.md": "# Genesis MCP 작업 인계\n\n사용자가 승인한 계획은 `plan-20261216-minigene-mcp-02`입니다. 계획의 9개 TASK를 순서대로 수행하고 원본 Genesis_newPY·Genesis_Tela·0.1.32 특별 보존 자료는 수정하지 않습니다.\n\n- [실제 진행 상태](docs/mcp/STATUS.json)\n- [작업과 검증 기록](docs/mcp/README.md)\n- [복제 기준과 차이](docs/mcp/baseline-reconciliation.md)\n\n기존 공유 생성 엔진의 계산이나 Python 버전을 MCP 연결 작업과 함께 변경하지 않습니다. 실제 구현·CPU 시험·실제 UI·GPU 생성·배포 검증을 구분합니다.\n",
+  "CURRENT_STATE.json": "{\n  \"product\": \"Genesis MCP\",\n  \"plan_id\": \"plan-20261216-minigene-mcp-02\",\n  \"state_file\": \"docs/mcp/STATUS.json\",\n  \"handoff\": \"HANDOFF.md\",\n  \"original\": \"Genesis_newPY 0.2.8 preserved\"\n}\n"
+}
+

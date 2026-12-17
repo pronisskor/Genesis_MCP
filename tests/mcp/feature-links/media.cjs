@@ -1,0 +1,12 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),cp=require('node:child_process'),{ROOT,start,read}=require('./harness.cjs');
+module.exports=async()=>{const h=await start('media');try{
+ const image=await h.runJob('image',{prompt:'A red ceramic mug on a wooden desk beside a green plant, soft morning light, detailed photograph.',width:512,height:512,seed:188,num_images:1,num_steps:9});
+ const project=()=>read(path.join(h.work.data,'projects',h.project.id,'project.json'));
+ const imageFile=project().results.find(r=>r.job_id===image.accepted.job_id);assert(imageFile);const imageProbe=h.probe(imageFile.path).streams[0];assert.equal(imageProbe.width,512);assert.equal(imageProbe.height,512);const originalSha=h.hash(imageFile.path);
+ const voice=await h.runJob('voice',{mode:'speech',text:'안녕하세요. 제네시스 음성 연결을 확인합니다.',gender:'male',age:'50s',mood:'calm',voice_type:'natural'});
+ const library=read(path.join(h.work.data,'tts/library.json')),clip=library.clips.find(c=>c.id===voice.state.output_id);assert(clip);const voiceFile=clip.path||clip.audio_path||path.join(h.work.data,'tts/audio',clip.id+'.wav');
+ const voiceProbe=h.probe(voiceFile);assert(voiceProbe.streams.some(s=>s.codec_type==='audio'));assert(Number(voiceProbe.format.duration)>1);
+ const upscale=await h.runJob('upscale',{operation:'image',source_id:'result:'+imageFile.id,sizing:'scale',scale:2,quality:'high'});const upFile=project().results.find(r=>r.job_id===upscale.accepted.job_id);assert(upFile);const upProbe=h.probe(upFile.path).streams[0];assert.equal(upProbe.width,1024);assert.equal(upProbe.height,1024);assert.equal(h.hash(imageFile.path),originalSha);
+ const audioStats=cp.spawnSync(h.configuration.python,['-I','-B','-c',"import soundfile as sf,numpy as np,sys,json;x,r=sf.read(sys.argv[1]);v=float(np.max(np.abs(x)));assert v>.001;print(json.dumps({'peak':v,'sample_rate':r,'samples':len(x)}))",voiceFile],{encoding:'utf8',windowsHide:true});assert.equal(audioStats.status,0,audioStats.stderr);
+ Object.assign(h.evidence,{passed:true,actual_gpu_inference:true,image:{path:imageFile.path,width:512,height:512},voice:{path:voiceFile,duration:Number(voiceProbe.format.duration),...JSON.parse(audioStats.stdout)},upscale:{path:upFile.path,width:1024,height:1024},original_preserved:true});h.save();fs.writeFileSync(path.join(ROOT,'docs/mcp/feature-links/media.json'),JSON.stringify({...h.evidence,evidence:h.out},null,2));console.log(JSON.stringify({passed:true,evidence:h.out}));
+ }finally{await h.close();}};

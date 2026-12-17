@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "repository": "pronisskor/Genesis_newPY",
+  "python_abi": "cp313",
+  "archive": "backend/genesis/runtime/resources/minigene-h3-support.zip",
+  "bytes": 41156417,
+  "sha256": "fc12930ab9e620b3c80bba60d900b21ee1fd9f12ff71316299a27d197c95830c",
+  "inventory_sha256": "4d2edbc4f04c0696b02c34af92c938a06142c4762950dc6bc550487f7468cf19"
+}

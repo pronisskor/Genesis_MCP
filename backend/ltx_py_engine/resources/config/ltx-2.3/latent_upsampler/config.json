@@ -1,0 +1,10 @@
+{
+  "in_channels": 128,
+  "mid_channels": 1024,
+  "num_blocks_per_stage": 4,
+  "dims": 3,
+  "spatial_upsample": true,
+  "temporal_upsample": false,
+  "rational_spatial_scale": 2.0,
+  "use_rational_resampler": false
+}

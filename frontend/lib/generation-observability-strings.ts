@@ -1,0 +1,15 @@
+export const generationObservabilityStrings: Record<string, string> = {
+  '영상 만들기':'Make video', '결과 해상도':'Result resolution',
+  '해상도 확인 중':'Reading resolution', '해상도 확인 불가':'Resolution unavailable',
+  '작업 경과시간': 'Job elapsed time', '경과': 'Elapsed', '총 생성시간': 'Total generation time',
+  '시간 기록 없음': 'Time not recorded', 'PC 자원 사용량': 'PC resource usage', 'PC 전체': 'System total',
+  '전용': 'Dedicated', '공유': 'Shared', '측정 연결 중': 'Connecting to metrics', '측정 준비 중': 'Preparing metrics',
+  '측정 중단': 'Metrics paused', '일부 측정 불가': 'Some metrics unavailable',
+  'NVIDIA GPU 확인 불가': 'NVIDIA GPU unavailable',
+  '메모리 캐시 삭제': 'Clear RAM cache', 'VRAM 캐시 삭제': 'Clear VRAM cache', '삭제 중…': 'Clearing…',
+  '앱의 메모리 캐시 삭제': 'Clear the app memory cache', '앱의 미사용 VRAM 캐시 삭제': 'Clear the app unused VRAM cache',
+  '메모리 캐시를 삭제했습니다.': 'RAM cache cleared.', 'VRAM 캐시를 삭제했습니다.': 'VRAM cache cleared.',
+  '삭제할 VRAM 캐시가 없습니다.': 'No VRAM cache to clear.',
+  '생성이 끝난 뒤 캐시를 삭제하세요.': 'Wait for generation to finish before clearing the cache.',
+  '캐시를 삭제하지 못했습니다. 다시 시도해 주세요.': 'Could not clear the cache. Please try again.',
+}

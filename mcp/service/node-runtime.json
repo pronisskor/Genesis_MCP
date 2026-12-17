@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "24.24.0",
+  "platform": "win32-x64",
+  "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+  "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+  "executable_sha256": "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
+  "checksums": "https://nodejs.org/dist/v24.24.0/SHASUMS256.txt",
+  "license": "https://github.com/nodejs/node/blob/v24.24.0/LICENSE",
+  "archive_root": "node-v24.24.0-win-x64",
+  "selection": "MCP connection or HyperFrames setup; never on health/import"
+}

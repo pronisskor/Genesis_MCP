@@ -1,0 +1,44 @@
+[
+  {
+    "file": "stable-ts-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/jianfch/stable-ts/main/LICENSE",
+    "sha256": "69ac6d54d38598c96443b5314597568bb8fa21726c46168fcec98764de33dc23",
+    "bytes": 1061
+  },
+  {
+    "file": "Whisper-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
+    "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d",
+    "bytes": 1063
+  },
+  {
+    "file": "CTranslate2-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.8.2/LICENSE",
+    "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+    "bytes": 1115
+  },
+  {
+    "file": "Silero-VAD-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/snakers4/silero-vad/master/LICENSE",
+    "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+    "bytes": 1075
+  },
+  {
+    "file": "ECAPA-README.md",
+    "source": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/raw/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286/README.md",
+    "sha256": "00f58c3cbd7a7510de9374080da0e82a4c4e8f4df567f7338fe6efe108be705a",
+    "bytes": 5377
+  },
+  {
+    "file": "CUDA-EULA.html",
+    "source": "https://docs.nvidia.com/cuda/archive/12.8.1/eula/index.html",
+    "sha256": "6722d4c310a2ec9ad869ede3371a648fe2cfc2baaf8e1ece2c35e1dccc05752c",
+    "bytes": 103460
+  },
+  {
+    "file": "cuDNN-EULA.html",
+    "source": "https://docs.nvidia.com/deeplearning/cudnn/backend/v9.10.2/reference/eula.html",
+    "sha256": "f3763a5ae20aa135e6f0186ac64c22f61c049e5ef5b81122ea06dd4b9ce58707",
+    "bytes": 43905
+  }
+]

@@ -1,0 +1,16 @@
+export const operationStrings:Record<string,string>={
+  '열린 미리보기가 없습니다.':'There is no open preview.','미리보기가 닫혔습니다.':'The preview was closed.','영상 종류를 확인하세요.':'Check the video type.','영상 대상을 하나로 지정하세요.':'Specify one video target.','영상 원본을 선택하세요.':'Select a video source.',
+  '자동 작업 진행':'Workflow progress','작업 대기':'Waiting','단계 실행 중':'Running a step','생성 완료 대기':'Waiting for generation','앱 작업 확인 대기':'Waiting for app action','목록 완료 대기':'Waiting for the queue','전체 작업 완료':'Workflow completed','작업 실패':'Workflow failed','작업 취소됨':'Workflow cancelled','작업 중지':'Stop workflow','남은 작업 재개':'Resume remaining work','현재 단계':'Current step',
+  '앱 작업 처리 중':'Processing app action','자료 가져오기':'Importing assets','화면 작업':'Updating the view','설정 변경':'Updating settings','결과 저장':'Save result','영상 처리':'Processing video','이미지 처리':'Processing image','컷 편집':'Cut editing','생성 목록 처리':'Processing queue',
+  '선택한 자료 미리보기':'Selected asset preview','미리보기 닫기':'Close preview','자료를 열지 못했습니다.':'Could not open the asset.',
+  '무엇을 도와드릴까요?':'What would you like to do?','프로젝트를 만들거나 열고, 사진과 영상 작업을 요청하세요.':'Create or open a project and request image or video work.','프로젝트 만들기·열기부터 요청하세요.':'Ask to create or open a project.',
+  '프로젝트를 먼저 열어주세요.':'Open a project first.','사진과 자료를 첨부하려면 프로젝트를 먼저 열어주세요.':'Open a project before attaching photos or materials.',
+  '지원하지 않는 앱 기능입니다.':'This app action is not supported.','화면 선택이 변경되었습니다. 현재 대상을 다시 확인하세요.':'The selection changed. Check the current target.','현재 화면과 다른 프로젝트의 요청입니다.':'This request belongs to a different project.',
+  '앱 기능의 입력을 확인하세요.':'Check the app action arguments.','앱 작업 번호를 확인하세요.':'Check the app action ID.','같은 작업 번호에 다른 요청이 도착했습니다.':'Different requests used the same action ID.',
+  '이전 앱 실행에서 작업 결과가 확정되지 않았습니다. 실제 상태를 확인한 뒤 재개하세요.':'The previous app session did not confirm the result. Check the actual state before resuming.',
+  '선택을 취소했습니다.':'Selection cancelled.','화면 작업 결과를 확인하지 못했습니다.':'Could not confirm the view update.','화면에 표시된 영상을 찾을 수 없습니다.':'The video is not displayed in the current view.',
+  '영상 재생 위치를 확인하세요.':'Check the playback position.','음량을 확인하세요.':'Check the volume.','전체 화면으로 전환하지 못했습니다.':'Could not enter fullscreen.','지원하지 않는 영상 제어입니다.':'Unsupported media action.',
+  '선택할 자료를 확인하세요.':'Check the asset to select.','선택할 자료 종류를 확인하세요.':'Check the asset type.','원본을 찾을 수 없습니다.':'Could not find the source.','프로젝트가 변경되었습니다.':'The project changed.','컷 자료를 찾을 수 없습니다.':'Could not find the cut editing asset.',
+  '현재 작업이 끝난 뒤 홈으로 이동하세요.':'Wait for the current job before returning home.','현재 작업이 끝난 뒤 프로젝트를 여세요.':'Wait for the current job before opening a project.',
+  '영상 결과를 찾을 수 없습니다.':'Could not find the video result.','패널 너비를 확인하세요.':'Check the panel width.','화면 종류를 확인하세요.':'Check the panel type.','화면 열기 여부를 확인하세요.':'Check whether to open the panel.','설정 탭을 확인하세요.':'Check the settings tab.','탭을 확인하세요.':'Check the tab.',
+}

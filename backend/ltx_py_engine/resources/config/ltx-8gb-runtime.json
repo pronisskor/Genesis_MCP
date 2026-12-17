@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.1",
+  "support_subpath": "runtime/ltx-2.3/0ebc34f6bef4e770422e54f89503a39b957a7909-config-v2",
+  "support_repo": "Lightricks/LTX-2",
+  "support_revision": "0ebc34f6bef4e770422e54f89503a39b957a7909",
+  "support_patterns": [
+    "transformer/config.json",
+    "text_encoder/config.json",
+    "connectors/config.json",
+    "vae/config.json",
+    "audio_vae/config.json",
+    "vocoder/config.json",
+    "latent_upsampler/config.json",
+    "scheduler/scheduler_config.json",
+    "tokenizer/*"
+  ],
+  "transformer_config": "transformer/config.json",
+  "text_encoder_config": "text_encoder/config.json",
+  "connector_config": "connectors/config.json",
+  "video_vae_config": "vae/config.json",
+  "audio_vae_config": "audio_vae/config.json",
+  "vocoder_config": "vocoder/config.json",
+  "upscaler_config": "latent_upsampler/config.json",
+  "scheduler_config": "scheduler/scheduler_config.json",
+  "processor_root": "tokenizer",
+  "stage1_sigmas": [
+    1.0,
+    0.99375,
+    0.9875,
+    0.98125,
+    0.975,
+    0.909375,
+    0.725
+  ],
+  "stage2_sigmas": [
+    0.725,
+    0.421875,
+    0.0
+  ],
+  "lora_scale": 1.0,
+  "stage1_finish_sigmas": [
+    0.725,
+    0.421875,
+    0.0
+  ]
+}

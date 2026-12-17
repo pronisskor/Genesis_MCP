@@ -1,0 +1,76 @@
+import { t } from '../lib/i18n'
+import { useEffect, useState } from 'react'
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { type VideoRequest, type ResolutionPlan, type ResolutionRequest } from '../lib/client'
+import {useVideoResolution} from '../lib/use-video-resolution'
+import { formatMP, parseMP, stepMP, MP_STEPS } from '../lib/resolution'
+import { ResolutionPreview } from './ResolutionPreview'
+import type {VideoCapabilities} from '../lib/video-models'
+import { DurationControl } from './DurationControl'
+import { AspectRatioPicker } from './AspectRatioPicker'
+import { ResolutionPicker } from './ResolutionPicker'
+import {VideoUpscaleControl} from './VideoUpscaleControl'
+import {hasPrimaryPhoto,manualPhotoResolution,photoRatio} from '../lib/photo-size-auto'
+
+export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { value: VideoRequest; plan: ResolutionPlan | null; onApply: (value: VideoRequest) => void; onClose: () => void;caps?:VideoCapabilities }) {
+  const [draft,setDraft] = useState<VideoRequest>(() => structuredClone(value))
+  const [mp,setMP] = useState(formatMP(value.resolution.target_mp ?? plan?.target_mp ?? 0.3))
+  const [durationValid,setDurationValid] = useState(true)
+  const [upscaleValid,setUpscaleValid] = useState(true)
+  const {plan:currentPreview,error}=useVideoResolution(draft,caps)
+  const valid = parseMP(mp)!==null
+  useEffect(() => {
+    if(currentPreview&&draft.resolution.target_mp==null)setMP(formatMP(currentPreview.target_mp))
+  },[currentPreview,draft.resolution.target_mp])
+  function changeResolution(resolution:ResolutionRequest){setDraft(previous=>({...previous,resolution}))}
+  function changeMP(text: string) {
+    setMP(text)
+    const target=parseMP(text)
+    if (target!=null) setDraft(previous=>({ ...previous,resolution:{ ...manualPhotoResolution(previous.resolution),target_mp:target } }))
+  }
+  const target=draft.resolution.target_mp
+  // A saved exact stop survives display rounding; a manually entered value starts
+  // from its actual preview area so the arrow does not repeat the same output.
+  const arrowBase=target!=null&&MP_STEPS.includes(target)?target:currentPreview?.actual_stage1_mp??target??0.3
+  function arrow(direction: 1 | -1) {
+    if(!currentPreview)return
+    const next=stepMP(arrowBase,direction)
+    if(next===arrowBase)return
+    setMP(formatMP(next))
+    setDraft(previous=>({...previous,resolution:{...manualPhotoResolution(previous.resolution),target_mp:next}}))
+  }
+  return <div className="modal-overlay"><section className="modal advanced-modal" role="dialog" aria-label={t("고급설정")}>
+    <button className="icon-button close" aria-label={t("고급설정 닫기")} onClick={onClose}><X size={19}/></button>
+    <p className="eyebrow">{t("FINE TUNE")}</p><h2>{t("고급설정")}</h2><p className="muted">{t("원하는 크기를 조절하고, 완성될 화면을 확인하세요.")}</p>
+    <div className="advanced-section"><h3>{t("영상 설정")}</h3>
+      <div className="setting-row advanced-duration-row"><DurationControl caps={caps} idPrefix="advanced-" ariaLabel={t("고급설정 영상 길이")} value={draft.duration_seconds} disabled={false} onChange={duration_seconds=>setDraft(previous=>({...previous,duration_seconds}))} onValidityChange={setDurationValid}/></div>
+      <div className="setting-row"><span>{t("화면 비율")}</span><AspectRatioPicker value={draft.resolution.ratio} displayValue={photoRatio(currentPreview)} disabled={!!draft.resolution.source_size_auto&&!currentPreview} onChange={ratio=>changeResolution({...manualPhotoResolution(draft.resolution,currentPreview?.target_mp),ratio,ratio_basis:'video'})}/></div>
+      <div className="setting-row"><span>{caps?.upscale_range?t('기준 해상도'):t("해상도")}</span><ResolutionPicker value={draft.resolution} hasPhoto={hasPrimaryPhoto(draft,caps?.input_mode)} onChange={changeResolution}/></div>
+      {caps?.upscale_range&&<p className="hint">{t('프리셋은 2배 기준이며 최종 크기는 선택한 배율에 따라 달라집니다.')}</p>}
+      {caps?.upscale_range&&<div className="setting-row"><VideoUpscaleControl idPrefix="advanced-" value={draft.upscale_factor??2} caps={caps} disabled={!!draft.resolution.source_size_auto&&!currentPreview} onChange={upscale_factor=>setDraft(previous=>({...previous,upscale_factor,resolution:manualPhotoResolution(previous.resolution,currentPreview?.target_mp)}))} onValidityChange={setUpscaleValid}/></div>}
+    </div>
+    <div className="advanced-section"><h3>{t("생성 크기")}</h3>
+      <div className="setting-row"><label htmlFor="ratio-basis">{t("크기 계산 기준")}</label><select id="ratio-basis" disabled={!!draft.resolution.source_size_auto&&!currentPreview} value={draft.resolution.ratio_basis} onChange={e => setDraft({ ...draft,resolution:{ ...manualPhotoResolution(draft.resolution,currentPreview?.target_mp),ratio_basis:e.target.value as 'video'|'image' } })}>
+        <option value="video">{t("선택한 영상 비율 (")}{draft.resolution.ratio})</option><option value="image">{caps?.input_mode==='references'?t('첫 레퍼런스 사진의 원본 비율'):t("시작 사진의 원본 비율")}</option>
+      </select></div>
+      {currentPreview?.image_basis_fallback&&<p className="hint">{caps?.input_mode==='references'?t('레퍼런스 사진이 없어 선택한 영상 비율을 사용합니다.'):t("시작 사진이 없어 선택한 영상 비율을 사용합니다.")}</p>}
+      <div className="setting-row"><label htmlFor="target-mp">{t("중간 생성 크기 ")}<span className="muted">{t("MP")}</span></label>
+        <div className="mp-control"><input id="target-mp" aria-label={t("중간 생성 MP")} aria-invalid={!valid} type="text" inputMode="decimal" value={mp} onChange={e => changeMP(e.target.value)} onBlur={() => { const parsed=parseMP(mp); if(parsed!=null) setMP(formatMP(parsed)) }} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();arrow(e.key==='ArrowUp'?1:-1)}}}/>
+          <div><button aria-label={t("MP 증가")} disabled={!currentPreview||stepMP(arrowBase,1)===arrowBase} onClick={() => arrow(1)}><ArrowUp size={13}/></button><button aria-label={t("MP 감소")} disabled={!currentPreview||stepMP(arrowBase,-1)===arrowBase} onClick={() => arrow(-1)}><ArrowDown size={13}/></button></div>
+        </div>
+      </div>
+      {!valid&&<p className="error-text">{t("0.01–10 MP로 입력하세요.")}</p>}
+      <div className="output-row intermediate-output"><span>{t("중간 생성 크기")}</span><strong aria-label={t("중간 생성 해상도")}>{currentPreview?`${currentPreview.stage1_width} × ${currentPreview.stage1_height}`:t("크기 확인 중")}</strong></div>
+      <div className="output-row"><span>{t("최종 완성 크기")}</span><ResolutionPreview plan={currentPreview}/></div>
+      {error&&<p className="error-text">{error}</p>}
+    </div>
+    <div className="advanced-section"><h3>{t("생성 설정")}</h3>
+      {caps?.first_pass_steps&&<><div className="setting-row"><label htmlFor="h3-first-pass-steps">{t('확대 전 계산 횟수')}</label><select id="h3-first-pass-steps" value={draft.h3_first_pass_steps??caps.first_pass_steps.default} onChange={e=>setDraft(previous=>({...previous,h3_first_pass_steps:Number(e.target.value)}))}>{Array.from({length:caps.first_pass_steps.max-caps.first_pass_steps.min+1},(_,index)=>index+caps.first_pass_steps!.min).map(count=><option key={count} value={count}>{count} + {caps.first_pass_steps!.refine} ({t('총')} {count+caps.first_pass_steps!.refine}{t('회')})</option>)}</select></div><p className="hint">{t('확대 후 마지막 1회는 유지합니다. 3회는 4단계용 LoRA, 4~7회는 8단계용 LoRA를 사용합니다. 4~6회는 시험 설정입니다.')}</p></>}
+      <div className="setting-row"><label htmlFor="sampler">{t("샘플러")}</label><select id="sampler" value={draft.sampler} onChange={e => setDraft({ ...draft,sampler:e.target.value })}>{(caps?.samplers??['euler','heun']).map(s=><option value={s} key={s}>{s==='euler'?t('Euler'):s==='heun'?t('Heun'):s}</option>)}</select></div>
+      {caps?.input_mode!=='references'&&<><div className="setting-row"><label htmlFor="interpolation">{t("사진 크기 변경")}</label><select id="interpolation" value={draft.image_interpolation} onChange={e => setDraft({ ...draft,image_interpolation:e.target.value as 'bicubic'|'bilinear' })}><option value="bicubic">{t("Bicubic")}</option><option value="bilinear">{t("Bilinear")}</option></select></div>
+      <div className="setting-row"><label htmlFor="strength">{t("사진 반영 강도")}</label><div className="slider-row"><input id="strength" type="range" min="0" max="1" step="0.05" value={draft.image_condition_strength} onChange={e => setDraft({ ...draft,image_condition_strength:Number(e.target.value) })}/><span>{draft.image_condition_strength.toFixed(2)}</span></div></div>
+      </>}<div className="setting-row"><label htmlFor="seed">{t("Seed")}</label><input id="seed" type="number" min="0" step="1" value={draft.seed} onChange={e => setDraft({ ...draft,seed:Number(e.target.value) })}/></div>
+    </div>
+    <footer className="modal-footer"><button className="secondary" onClick={onClose}>{t("취소")}</button><button className="primary" disabled={!currentPreview||!valid||!durationValid||!upscaleValid||!!error||!Number.isSafeInteger(draft.seed)||draft.seed<0} onClick={() => onApply(draft)}>{t("적용")}</button></footer>
+  </section></div>
+}

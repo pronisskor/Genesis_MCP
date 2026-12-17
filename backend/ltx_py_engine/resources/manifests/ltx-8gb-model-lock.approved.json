@@ -1,0 +1,366 @@
+{
+  "schema_version": "1.0",
+  "status": "approved",
+  "components": [
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf",
+      "component_id": "model.00.ltx-2-3-22b-distilled-1-1-q5-k-m-gguf",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/QuantStack/LTX-2.3-GGUF/resolve/main/LTX-2.3-distilled-1.1/LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf"
+      ],
+      "filename": "LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/diffusion_models",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "ddd6cb9f4d90f37072bf18609f679cd843639dc0cccf59585bf75ba37b78718b"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.00.ltx-2-3-22b-distilled-1-1-q5-k-m-gguf"
+      ],
+      "notice_token": "notice.model.00.ltx-2-3-22b-distilled-1-1-q5-k-m-gguf",
+      "official_source": "https://huggingface.co/QuantStack/LTX-2.3-GGUF",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/diffusion_models/LTX-2.3-22B-distilled-1.1-Q5_K_M.gguf",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "ddd6cb9f4d90f37072bf18609f679cd843639dc0cccf59585bf75ba37b78718b",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.00.ltx-2-3-22b-distilled-1-1-q5-k-m-gguf",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "gemma_3_12B_it_fp4_mixed.safetensors",
+      "component_id": "model.01.gemma-3-12b-it-fp4-mixed-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/Comfy-Org/ltx-2/resolve/main/split_files/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "gemma_3_12B_it_fp4_mixed.safetensors"
+      ],
+      "filename": "gemma_3_12B_it_fp4_mixed.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "gemma_3_12B_it_fp4_mixed.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/text_encoders",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "aaca463d11e6d8d2a4bdb0d6299214c15ef78a3f73e0ef8113d5a9d0219b3f6d"
+      },
+      "license_id": "Gemma-Terms-of-Use",
+      "model_probe": [
+        "model.01.gemma-3-12b-it-fp4-mixed-safetensors"
+      ],
+      "notice_token": "notice.model.01.gemma-3-12b-it-fp4-mixed-safetensors",
+      "official_source": "https://huggingface.co/Comfy-Org/ltx-2",
+      "promotable": false,
+      "provider_auth_may_be_required": true,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/text_encoders/gemma_3_12B_it_fp4_mixed.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "aaca463d11e6d8d2a4bdb0d6299214c15ef78a3f73e0ef8113d5a9d0219b3f6d",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.01.gemma-3-12b-it-fp4-mixed-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "terms_status": "identified",
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "ltx-2.3_text_projection_bf16.safetensors",
+      "component_id": "model.02.ltx-2-3-text-projection-bf16-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/Kijai/LTX2.3_comfy/resolve/main/text_encoders/ltx-2.3_text_projection_bf16.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "ltx-2.3_text_projection_bf16.safetensors"
+      ],
+      "filename": "ltx-2.3_text_projection_bf16.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "ltx-2.3_text_projection_bf16.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/text_encoders",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "911d59bb4cb7708179c9a0045ea0fe41212ecfb77aed3a02702b7c0a8274911f"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.02.ltx-2-3-text-projection-bf16-safetensors"
+      ],
+      "notice_token": "notice.model.02.ltx-2-3-text-projection-bf16-safetensors",
+      "official_source": "https://huggingface.co/Kijai/LTX2.3_comfy",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/text_encoders/ltx-2.3_text_projection_bf16.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "911d59bb4cb7708179c9a0045ea0fe41212ecfb77aed3a02702b7c0a8274911f",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.02.ltx-2-3-text-projection-bf16-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "LTX23_video_vae_bf16.safetensors",
+      "component_id": "model.03.ltx23-video-vae-bf16-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/Kijai/LTX2.3_comfy/resolve/main/vae/LTX23_video_vae_bf16.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "LTX23_video_vae_bf16.safetensors"
+      ],
+      "filename": "LTX23_video_vae_bf16.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "LTX23_video_vae_bf16.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/vae",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "01ea62d09bc139f95c5dee7b5c062ad6a3e6cd8be910a1983ac02e7eb5b8ee3b"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.03.ltx23-video-vae-bf16-safetensors"
+      ],
+      "notice_token": "notice.model.03.ltx23-video-vae-bf16-safetensors",
+      "official_source": "https://huggingface.co/Kijai/LTX2.3_comfy",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/vae/LTX23_video_vae_bf16.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "01ea62d09bc139f95c5dee7b5c062ad6a3e6cd8be910a1983ac02e7eb5b8ee3b",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.03.ltx23-video-vae-bf16-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "LTX23_audio_vae_bf16.safetensors",
+      "component_id": "model.04.ltx23-audio-vae-bf16-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/Kijai/LTX2.3_comfy/resolve/main/vae/LTX23_audio_vae_bf16.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "LTX23_audio_vae_bf16.safetensors"
+      ],
+      "filename": "LTX23_audio_vae_bf16.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "LTX23_audio_vae_bf16.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/vae",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "5bc10fa4adecf99dda132d916e23048cbd56797702c5fa50eb5d2079048a38c3"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.04.ltx23-audio-vae-bf16-safetensors"
+      ],
+      "notice_token": "notice.model.04.ltx23-audio-vae-bf16-safetensors",
+      "official_source": "https://huggingface.co/Kijai/LTX2.3_comfy",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/vae/LTX23_audio_vae_bf16.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "5bc10fa4adecf99dda132d916e23048cbd56797702c5fa50eb5d2079048a38c3",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.04.ltx23-audio-vae-bf16-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
+      "component_id": "model.05.ltx-2-3-spatial-upscaler-x2-1-1-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/Lightricks/LTX-2.3/resolve/main/ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "ltx-2.3-spatial-upscaler-x2-1.1.safetensors"
+      ],
+      "filename": "ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/upscale_models",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "5f416311fa8172b65af67530758964708d29a317b830d689a51143b7f91913ed"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.05.ltx-2-3-spatial-upscaler-x2-1-1-safetensors"
+      ],
+      "notice_token": "notice.model.05.ltx-2-3-spatial-upscaler-x2-1-1-safetensors",
+      "official_source": "https://huggingface.co/Lightricks/LTX-2.3",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/upscale_models/ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "5f416311fa8172b65af67530758964708d29a317b830d689a51143b7f91913ed",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.05.ltx-2-3-spatial-upscaler-x2-1-1-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    },
+    {
+      "aliases": [],
+      "archive_format": "file",
+      "artifact_name": "sulphur_lora_rank_768.safetensors",
+      "component_id": "model.06.sulphur-lora-rank-768-safetensors",
+      "component_type": "model",
+      "consent_requirement": {
+        "required": false
+      },
+      "download_url": "https://huggingface.co/SulphurAI/Sulphur-2-base/resolve/main/sulphur_lora_rank_768.safetensors",
+      "external_evidence_hold": null,
+      "feature_id": "video.generate",
+      "file_inventory": [
+        "sulphur_lora_rank_768.safetensors"
+      ],
+      "filename": "sulphur_lora_rank_768.safetensors",
+      "gpu_validation": "not_applicable",
+      "install_location_token": "model_store",
+      "install_rule": {
+        "filename": "sulphur_lora_rank_768.safetensors",
+        "method": "download_verify_sha256"
+      },
+      "install_subpath": "models/loras",
+      "installable": true,
+      "integrity": {
+        "kind": "sha256",
+        "value": "b7151fc78066457a38153f3f1c899851c667527aa2108e39a7f4be3e3b5e4f2d"
+      },
+      "license_id": "LTX-2-Community-License",
+      "model_probe": [
+        "model.06.sulphur-lora-rank-768-safetensors"
+      ],
+      "notice_token": "notice.model.06.sulphur-lora-rank-768-safetensors",
+      "official_source": "https://huggingface.co/SulphurAI/Sulphur-2-base",
+      "promotable": false,
+      "redistribution_status": "download_at_install",
+      "relative_path": "models/loras/sulphur_lora_rank_768.safetensors",
+      "required": true,
+      "required_class_probe": [],
+      "sha256": "b7151fc78066457a38153f3f1c899851c667527aa2108e39a7f4be3e3b5e4f2d",
+      "signature_policy": {
+        "mode": "sha256"
+      },
+      "source_info_token": "source.model.06.sulphur-lora-rank-768-safetensors",
+      "status": "locked",
+      "supported_profiles": [
+        "initial"
+      ],
+      "validation_status": "lock_evidence_verified",
+      "windows_validation": "not_run"
+    }
+  ],
+  "source_manifest_sha256": "71fb755e4e0d457b17d1b1a109af6fbde46731c499485380532b32c4414d078f"
+}

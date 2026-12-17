@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "status": "approved",
+  "feature_id": "video.generate",
+  "support_id": "ltx-2.3-diffusers-runtime-support-0ebc34f6-config-v2",
+  "source_repo": "Lightricks/LTX-2",
+  "source_revision": "0ebc34f6bef4e770422e54f89503a39b957a7909",
+  "source_url": "https://huggingface.co/Lightricks/LTX-2",
+  "license_metadata": "other",
+  "install_location_token": "model_store",
+  "install_subpath": "runtime/ltx-2.3/0ebc34f6bef4e770422e54f89503a39b957a7909-config-v2",
+  "install_rule": {
+    "method": "download_exact_files_verify_sha256"
+  },
+  "redistribution_status": "download_at_runtime",
+  "total_size_bytes": 39240809,
+  "files": [
+    {
+      "path": "transformer/config.json",
+      "size_bytes": 1230,
+      "sha256": "b80dfd0c03604fe0e6765c6fe25e068121def4605d45808755db30c286a2f97a",
+      "bundled_resource": "config/ltx-2.3/transformer/config.json"
+    },
+    {
+      "path": "text_encoder/config.json",
+      "size_bytes": 2960,
+      "sha256": "fb4508a46270e0af2778cd72c191f290984e6a5fa8f155895544507d3803dbe9"
+    },
+    {
+      "path": "connectors/config.json",
+      "size_bytes": 739,
+      "sha256": "06e6ef5c163eee445cffc8b20657a05f1fe169b707d223dfe5fc31fde9a8dab7",
+      "bundled_resource": "config/ltx-2.3/connectors/config.json"
+    },
+    {
+      "path": "vae/config.json",
+      "size_bytes": 1373,
+      "sha256": "52b1f7aca8e2e6ac57f4db409fc63a8fe3471b9fa75e8ff55e60d196d5dbac43",
+      "bundled_resource": "config/ltx-2.3/vae/config.json"
+    },
+    {
+      "path": "audio_vae/config.json",
+      "size_bytes": 505,
+      "sha256": "58c10a50ceafcbd19b61c99761b2b676d58186a4c2b1284833a41637ccaeeda0"
+    },
+    {
+      "path": "vocoder/config.json",
+      "size_bytes": 1400,
+      "sha256": "284e322a17201114c976322b0e68e67e2b67387147aed95484977033cb961c3c",
+      "bundled_resource": "config/ltx-2.3/vocoder/config.json"
+    },
+    {
+      "path": "latent_upsampler/config.json",
+      "size_bytes": 217,
+      "sha256": "4b6b95fbb633b6c79ceffee7e295f26baac4821c5624306dac78f4e25ad9b7da",
+      "bundled_resource": "config/ltx-2.3/latent_upsampler/config.json"
+    },
+    {
+      "path": "scheduler/scheduler_config.json",
+      "size_bytes": 487,
+      "sha256": "d0ea66125ca4e0f5bcd6bd26ee6797217abca76f7270d2bf1a64d33c6364d195"
+    },
+    {
+      "path": "tokenizer/added_tokens.json",
+      "size_bytes": 35,
+      "sha256": "50b2f405ba56a26d4913fd772089992252d7f942123cc0a034d96424221ba946"
+    },
+    {
+      "path": "tokenizer/chat_template.jinja",
+      "size_bytes": 1532,
+      "sha256": "7de1c58e208eda46e9c7f86397df37ec49883aeece39fb961e0a6b24088dd3c4"
+    },
+    {
+      "path": "tokenizer/preprocessor_config.json",
+      "size_bytes": 570,
+      "sha256": "f688d6bb20c5017601c4011de7ca656da8485b540b05013efdaf986c0fcc918d"
+    },
+    {
+      "path": "tokenizer/processor_config.json",
+      "size_bytes": 70,
+      "sha256": "3ffd5f11778dc73e2b69b3c00535e4121e1badf7018136263cd17b5b34fbaa53"
+    },
+    {
+      "path": "tokenizer/special_tokens_map.json",
+      "size_bytes": 662,
+      "sha256": "2f7b0adf4fb469770bb1490e3e35df87b1dc578246c5e7e6fc76ecf33213a397"
+    },
+    {
+      "path": "tokenizer/tokenizer.json",
+      "size_bytes": 33384568,
+      "sha256": "4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+    },
+    {
+      "path": "tokenizer/tokenizer.model",
+      "size_bytes": 4689074,
+      "sha256": "1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c"
+    },
+    {
+      "path": "tokenizer/tokenizer_config.json",
+      "size_bytes": 1155387,
+      "sha256": "983c80895e7b188911f5ccfbb4f780a4e73fb3131ed2080a3e847ef8623cfdca"
+    }
+  ],
+  "bundled_config_provenance": {
+    "repository": "huggingface/diffusers",
+    "revision": "275869dcae4ebcfee6a80253fdabc56033335020",
+    "path": "scripts/convert_ltx2_to_diffusers.py",
+    "model_version": "2.3",
+    "license": "Apache-2.0",
+    "note": "Five configs derived from the pinned official converter; remaining eleven files use the pinned LTX-2 source."
+  }
+}

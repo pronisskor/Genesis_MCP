@@ -1,0 +1,19 @@
+Genesis upscale integration
+
+Image/video super resolution and video frame interpolation use nvidia-vfx
+0.2.0.0, Copyright NVIDIA Corporation & Affiliates. The Python bindings,
+runtime libraries and models retain NVIDIA's licenses and notices.
+
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License
+
+See the accompanying NVIDIA Software License Agreement, Product-Specific
+Terms for NVIDIA AI Products, NVIDIA Open Model License, THIRD_PARTY.md and
+ThirdPartyLicenses_VFX_SDK.txt. NVIDIA does not sponsor or endorse Genesis.
+
+FFmpeg is Copyright the FFmpeg developers and other contributors. The bundled
+Gyan FFmpeg 7.1 executable reports GPL version 3 or later. imageio-ffmpeg's
+separate BSD license does not replace the executable's license.
+
+This development package is not cleared for external commercial distribution.
+Exact FFmpeg/dependency sources and final product terms remain to be completed.
+See DISTRIBUTION_STATUS.md and BINARY_MANIFEST.json.

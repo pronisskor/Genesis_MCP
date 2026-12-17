@@ -1,0 +1,12 @@
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {ROOT}=require('../../../scripts/mcp/toolchain.cjs');
+const out=path.join(ROOT,'build/mcp-tests/editing-'+Date.now());fs.mkdirSync(out,{recursive:true});
+const runtime=path.resolve(ROOT,'../Genesis_newPY/build/installed-v020-final/app/resources/runtime'),identity=path.join(runtime,'generation-runtime.json');
+const context={mode:'common',python_executable:path.join(runtime,'python.exe'),runtime_root:runtime,identity_path:identity,identity_sha256:crypto.createHash('sha256').update(fs.readFileSync(identity)).digest('hex')};
+const command=name=>cp.execFileSync('powershell.exe',['-NoProfile','-Command',`(Get-Command ${name}).Source`],{encoding:'utf8',windowsHide:true}).trim();
+const tools={version:'0.10.46',node:path.join(ROOT,'build/mcp-tooling/node-v24.24.0-win-x64/node.exe'),cli:path.join(ROOT,'mcp/toolchains/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs'),browser:path.join(ROOT,'build/mcp-tooling/hf-profile/.cache/hyperframes/chrome/chrome-headless-shell/win64-158.0.8127.107/chrome-headless-shell-win64/chrome-headless-shell.exe'),ffmpeg:command('ffmpeg'),ffprobe:command('ffprobe')};
+for(const key of ['node','cli','browser','ffmpeg','ffprobe'])assert(fs.existsSync(tools[key]),'Explicit tool installation required: '+key);
+const script="import sys,unittest;sys.path.insert(0,sys.argv[1]);sys.path.insert(0,sys.argv[2]);r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromName('test_editing'));sys.exit(not r.wasSuccessful())";
+const r=cp.spawnSync(context.python_executable,['-B','-X','utf8','-c',script,path.join(ROOT,'backend'),path.join(ROOT,'tests/mcp/editing')],{cwd:ROOT,stdio:'inherit',windowsHide:true,env:{...process.env,TEMP:out,TMP:out,PYTHONDONTWRITEBYTECODE:'1',GENESIS_GENERATION_RUNTIME_CONTEXT:JSON.stringify(context),GENESIS_RELEASE_TRACK:'minimax-h3-16gb',GENESIS_HF_TEST_TOOLS:JSON.stringify(tools),GENESIS_HF_TEST_OUT:out}});
+assert.equal(r.status,0,'HyperFrames real application integration failed');
+require('../../../scripts/mcp/build-frontend.cjs').buildFrontend().then(async result=>{const ui=await require('./ui.cjs')(context,tools,out);console.log(JSON.stringify({passed:true,...result,...ui,actual_hyperframes_version:tools.version,actual_gpu_inference:false,evidence:path.relative(ROOT,out)}))}).catch(error=>{console.error(error.stack);process.exitCode=1});

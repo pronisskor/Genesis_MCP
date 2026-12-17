@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true,
+    "outDir": "build/desktop", "rootDir": "desktop", "types": ["node"]
+  },
+  "include": ["desktop/**/*.ts"], "exclude": ["desktop/**/*.test.ts"]
+}

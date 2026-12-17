@@ -1,0 +1,90 @@
+{
+  "in_channels": 3,
+  "out_channels": 3,
+  "latent_channels": 128,
+  "block_out_channels": [
+    256,
+    512,
+    1024,
+    1024
+  ],
+  "down_block_types": [
+    "LTX2VideoDownBlock3D",
+    "LTX2VideoDownBlock3D",
+    "LTX2VideoDownBlock3D",
+    "LTX2VideoDownBlock3D"
+  ],
+  "decoder_block_out_channels": [
+    256,
+    512,
+    512,
+    1024
+  ],
+  "layers_per_block": [
+    4,
+    6,
+    4,
+    2,
+    2
+  ],
+  "decoder_layers_per_block": [
+    4,
+    6,
+    4,
+    2,
+    2
+  ],
+  "spatio_temporal_scaling": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "decoder_spatio_temporal_scaling": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "decoder_inject_noise": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "downsample_type": [
+    "spatial",
+    "temporal",
+    "spatiotemporal",
+    "spatiotemporal"
+  ],
+  "upsample_type": [
+    "spatiotemporal",
+    "spatiotemporal",
+    "temporal",
+    "spatial"
+  ],
+  "upsample_residual": [
+    false,
+    false,
+    false,
+    false
+  ],
+  "upsample_factor": [
+    2,
+    2,
+    1,
+    2
+  ],
+  "timestep_conditioning": false,
+  "patch_size": 4,
+  "patch_size_t": 1,
+  "resnet_norm_eps": 1e-06,
+  "encoder_causal": true,
+  "decoder_causal": false,
+  "encoder_spatial_padding_mode": "zeros",
+  "decoder_spatial_padding_mode": "zeros",
+  "spatial_compression_ratio": 32,
+  "temporal_compression_ratio": 8
+}

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "engine_sha256": "dcb080aaeae0d8eed7a2087fef2716491c75b11e71cfe10c670e338b361dd5b6",
+  "assets": [
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-01.zip",
+      "bytes": 281280400,
+      "sha256": "d047559e5b4a103d0bbb852145e2f88458ae85596ba798cd1c44027bef969ac1",
+      "expanded_bytes": 794239926,
+      "files": 7783,
+      "id": 742050838
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-02.zip",
+      "bytes": 387116214,
+      "sha256": "9672222b43c385ed6e75ae3fb5747522816236ab9fa53ef6dd90e6f5f13287d8",
+      "expanded_bytes": 804587413,
+      "files": 19845,
+      "id": 742056895
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-03.zip",
+      "bytes": 527747589,
+      "sha256": "afee1c8fa969395a3b41a813b9b16cfff7ebbdfc7fa482e497a135b08a023b8e",
+      "expanded_bytes": 805300242,
+      "files": 9611,
+      "id": 742064853
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-04.zip",
+      "bytes": 527519556,
+      "sha256": "153eda1d5feec0ba954f8aeacc9e7b3a826eba9196178cbcc2d6629779902122",
+      "expanded_bytes": 772710315,
+      "files": 5815,
+      "id": 742071399
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-05.zip",
+      "bytes": 576537965,
+      "sha256": "5679575fd24b70862b2d5e22298b307d0bcb585b7e447106968e3d2da417a4af",
+      "expanded_bytes": 803924762,
+      "files": 9268,
+      "id": 742091316
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-06.zip",
+      "bytes": 305135067,
+      "sha256": "985457fefb9db613e28e8905c72eceee3655cee2f3100bde8e8066ab55a59ecc",
+      "expanded_bytes": 743424030,
+      "files": 22585,
+      "id": 742096751
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-07.zip",
+      "bytes": 617890903,
+      "sha256": "ab0d888443ff7a8a11280fa065631f5067bc19d1b687ddc88f1959f74a340b30",
+      "expanded_bytes": 778972736,
+      "files": 8,
+      "id": 742077013
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-08.zip",
+      "bytes": 651544023,
+      "sha256": "61afbfaef13bd2da2c881c9bf955d697c038dd361fe8c5cc9170bd051ce86be4",
+      "expanded_bytes": 804130718,
+      "files": 18,
+      "id": 742083989
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-09.zip",
+      "bytes": 223471793,
+      "sha256": "a87c0d285c65364f3c8acd047f18a99a0690cd973495fb8604737c2cbc1b0511",
+      "expanded_bytes": 606669148,
+      "files": 15,
+      "id": 742100604
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-10.zip",
+      "bytes": 475787164,
+      "sha256": "7c8025a814c558c3142ae2c999a677b767f02ad28124801e6586544fb7dfe47f",
+      "expanded_bytes": 805197401,
+      "files": 6227,
+      "id": 742105250
+    },
+    {
+      "name": "MiniGene-H3-engine-dcb080aaeae0-11.zip",
+      "bytes": 15765408,
+      "sha256": "45f489608fbe2d69df9642a3a7d6addfa2109b4fe91a952aa09407c98ebba877",
+      "expanded_bytes": 34663020,
+      "files": 52,
+      "id": 742103389
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+param([Parameter(Mandatory=$true)][string]$Journal,[switch]$Recover)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Read-Json($file){Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json}
+function Save-State($state){$script:transaction.state=$state;$script:transaction | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $Journal -Encoding UTF8}
+function No-Links($file){for($at=[IO.Path]::GetFullPath($file);$at;$at=[IO.Path]::GetDirectoryName($at)){if((Test-Path -LiteralPath $at) -and (([IO.File]::GetAttributes($at) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'Linked update path'}}}
+function Hash($file){$stream=[IO.File]::OpenRead([IO.Path]::GetFullPath($file));$algorithm=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}finally{$algorithm.Dispose();$stream.Dispose()}}
+$transaction=Read-Json $Journal
+$target=[IO.Path]::GetFullPath($transaction.target).TrimEnd('\');$product=[IO.Path]::GetDirectoryName($target);$cache=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Journal))
+if($transaction.schema -ne 1 -or $transaction.id -notmatch '^[a-f0-9]{32}$' -or [IO.Path]::GetFileName($target) -ne 'app'){throw 'Invalid owned program root'}
+No-Links $target;No-Links $cache
+$stage=Join-Path $product ('.gm-update-'+$transaction.id.Substring(0,8));$backup=Join-Path $product ('.gm-old-'+$transaction.id.Substring(0,8))
+$identityRoot=$target;if($Recover -and -not(Test-Path -LiteralPath $target) -and (Test-Path -LiteralPath $backup)){$identityRoot=$backup}
+$installed=Read-Json (Join-Path $identityRoot 'resources/update-release.json')
+if($installed.repository -ne 'pronisskor/Genesis_MCP' -or $transaction.release.repository -ne $installed.repository -or $transaction.release.product -ne 'com.genesis.mcp'){throw 'Wrong update product'}
+foreach($candidate in @($stage,$backup)){if(-not [IO.Path]::GetFullPath($candidate).StartsWith($product+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Update root escaped'};No-Links $candidate}
+$ready=Join-Path $cache ('helpers/'+$transaction.id+'.ready.json')
+@{schema=1;helper_pid=$PID;transaction_id=$transaction.id} | ConvertTo-Json -Compress | Set-Content -LiteralPath $ready -Encoding UTF8
+$maintenance=Join-Path $transaction.data_root 'service/maintenance.json'
+$deadline=[DateTime]::UtcNow.AddSeconds(150)
+while((Get-Process -Id $transaction.broker_pid -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 200}
+if(Get-Process -Id $transaction.broker_pid -ErrorAction SilentlyContinue){Save-State 'aborted_busy';exit 2}
+$normalized=$target.ToLowerInvariant();$bytes=[Text.Encoding]::UTF8.GetBytes($normalized);$hasher=[Security.Cryptography.SHA256]::Create();$key=([BitConverter]::ToString($hasher.ComputeHash($bytes))).Replace('-','').ToLowerInvariant();$hasher.Dispose()
+$mutex=New-Object Threading.Mutex($false,('Global\GenesisBackendLease-'+$key));$locked=$false
+try{
+ try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}
+ if(-not $locked){Save-State 'aborted_busy';exit 2}
+ $owner=Read-Json $maintenance
+ if($owner.installation_id -ne $transaction.installation_id -or $owner.transaction_id -ne $transaction.transaction_id -or $owner.owner_pid -ne $transaction.owner_pid){throw 'Maintenance owner differs'}
+ if($Recover){
+  if((Test-Path -LiteralPath $target) -and (Read-Json (Join-Path $target 'resources/update-release.json')).version -eq $transaction.release.version){
+   $manifest=Read-Json (Join-Path $stage 'PROGRAM.json')
+   foreach($row in $manifest.files.PSObject.Properties){if(-not $row.Name.StartsWith('app/')){throw 'Recovery inventory boundary'};$relative=$row.Name.Substring(4);if($relative -match '[\\:]|(^|/)\.\.(/|$)'){throw 'Recovery inventory path'};if((Hash (Join-Path $target $relative)) -ne $row.Value){throw 'Recovery inventory mismatch'}}
+   Save-State 'applied';if(Test-Path -LiteralPath (Join-Path $cache 'pending.json')){Remove-Item -LiteralPath (Join-Path $cache 'pending.json')}
+  }else{
+   if(Test-Path -LiteralPath $backup){if(Test-Path -LiteralPath $target){$quarantine=Join-Path $product ('.failed-'+$transaction.id);Move-Item -LiteralPath $target -Destination $quarantine};Move-Item -LiteralPath $backup -Destination $target}
+   Save-State 'rolled_back'
+  }
+  Remove-Item -LiteralPath $maintenance;exit 0
+ }
+ if((Hash $transaction.release.archive) -ne $transaction.release.archive_sha256){throw 'Update archive changed'}
+ Save-State 'extracting';[IO.Directory]::CreateDirectory($stage) | Out-Null
+ $archive=[IO.Compression.ZipFile]::OpenRead($transaction.release.archive);$seen=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase);[long]$total=0
+ try{foreach($entry in $archive.Entries){$name=$entry.FullName;if($name.EndsWith('/')){continue};if($name.Length -gt 220 -or $name -match '[\\:\x00-\x1f<>"|?*]' -or $name.StartsWith('/') -or -not $seen.Add($name)){throw 'Invalid update member'};foreach($part in $name.Split('/')){if($part -in @('','.','..') -or $part -match '[ .]$' -or $part -match '^(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)'){throw 'Invalid update path'}};$total+=$entry.Length;if($total -gt 2147483648 -or $seen.Count -gt 30000 -or (($entry.ExternalAttributes -shr 16) -band 61440) -eq 40960){throw 'Update archive limit'};$file=[IO.Path]::GetFullPath((Join-Path $stage $name));if(-not $file.StartsWith($stage+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Update escaped'};[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))|Out-Null;$input=$entry.Open();$output=[IO.File]::Open($file,[IO.FileMode]::CreateNew);try{$input.CopyTo($output)}finally{$output.Dispose();$input.Dispose()}}}finally{$archive.Dispose()}
+ $manifest=Read-Json (Join-Path $stage 'PROGRAM.json')
+ if($manifest.product -ne 'com.genesis.mcp' -or $manifest.version -ne $transaction.release.version){throw 'Program identity differs'}
+ $expected=@($manifest.files.PSObject.Properties)
+ if($seen.Count -ne $expected.Count+1){throw 'Program inventory differs'}
+ foreach($row in $expected){if(-not $seen.Contains($row.Name)){throw 'Program inventory path invalid'};$file=Join-Path $stage $row.Name;if((Hash $file) -ne $row.Value){throw 'Program file changed'}}
+ $newApp=Join-Path $stage 'app';if(-not(Test-Path -LiteralPath (Join-Path $newApp 'Genesis.exe'))){throw 'Program executable missing'}
+ Save-State 'prepared';Move-Item -LiteralPath $target -Destination $backup;Save-State 'old_moved';Move-Item -LiteralPath $newApp -Destination $target;Save-State 'applied'
+ Remove-Item -LiteralPath $maintenance;Remove-Item -LiteralPath (Join-Path $cache 'pending.json')
+ @{state='current';applied_version=$manifest.version} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $cache 'status.json') -Encoding UTF8
+ $restarted=Start-Process -FilePath (Join-Path $target 'Genesis.exe') -WorkingDirectory $target -WindowStyle Hidden -PassThru
+ $transaction | Add-Member -NotePropertyName restarted_pid -NotePropertyValue $restarted.Id -Force;Save-State 'applied'
+}catch{
+ $transaction | Add-Member -NotePropertyName error -NotePropertyValue $_.Exception.Message -Force
+ if(Test-Path -LiteralPath $backup){if(Test-Path -LiteralPath $target){$failed=Join-Path $product ('.failed-'+$transaction.id);Move-Item -LiteralPath $target -Destination $failed};Move-Item -LiteralPath $backup -Destination $target;Save-State 'rolled_back';if(Test-Path -LiteralPath $maintenance){Remove-Item -LiteralPath $maintenance}}
+ else{Save-State 'failed'}
+ exit 1
+}finally{if($locked){$mutex.ReleaseMutex()};$mutex.Dispose()}

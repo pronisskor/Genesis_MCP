@@ -1,0 +1,67 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {Module}=require('node:module');
+const {buildSync}=require('esbuild');
+const root=path.resolve(process.argv[2]),python=process.argv[3];
+fs.mkdirSync(root,{recursive:true});
+const bundled=path.join(root,'controller.cjs');
+buildSync({entryPoints:['desktop/github-updater.ts'],outfile:bundled,bundle:true,platform:'node',format:'cjs',external:['electron']});
+const moduleUnderTest=new Module(bundled,module);
+moduleUnderTest.filename=bundled;moduleUnderTest.paths=module.paths;
+moduleUnderTest.require=name=>name==='electron'?{app:{getVersion:()=> '0.1.5',isPackaged:true},BrowserWindow:class{},ipcMain:{}}:require(name);
+moduleUnderTest._compile(fs.readFileSync(bundled,'utf8'),bundled);
+const {applyBeforeStartup,hasUnresolvedTransaction}=moduleUnderTest.exports;
+async function main(){
+  const script=path.join(root,'inspect.py'),cache=path.join(root,'cache');
+  fs.writeFileSync(script,"print('malformed inspection result')\n");
+  const context={script,python,cache,target:path.join(root,'install')};
+  fs.mkdirSync(context.target,{recursive:true});
+  assert.equal(await applyBeforeStartup(context),'continue');
+  const transaction=path.join(cache,'transactions','owned');fs.mkdirSync(transaction,{recursive:true});
+  fs.writeFileSync(path.join(transaction,'journal.json'),JSON.stringify({state:'applying'}));
+  assert.equal(hasUnresolvedTransaction(cache),true);
+  assert.equal(await applyBeforeStartup(context),'blocked');
+  const pidfile=path.join(root,'inspection-pid.txt');
+  fs.writeFileSync(script,"import os,time\nopen("+JSON.stringify(pidfile)+",'w').write(str(os.getpid()))\ntime.sleep(30)\n");
+  const started=Date.now();assert.equal(await applyBeforeStartup(context,750),'blocked');
+  assert.ok(Date.now()-started<5000,'Inspection timeout was not bounded');
+  const pid=Number(fs.readFileSync(pidfile,'utf8'));
+  assert.throws(()=>process.kill(pid,0),'Owned timed-out inspection process survived');
+  fs.writeFileSync(path.join(transaction,'journal.json'),JSON.stringify({state:'rolled_back'}));
+  fs.writeFileSync(script,"print('{\"action\":\"continue\"}')\n");
+  assert.equal(await applyBeforeStartup(context),'continue');
+  fs.writeFileSync(path.join(transaction,'journal.json'),'{bad');
+  assert.equal(await applyBeforeStartup({...context,script:path.join(root,'missing.py')}),'blocked');
+  fs.writeFileSync(path.join(transaction,'journal.json'),JSON.stringify({state:'rolled_back'}));
+  const cwdfile=path.join(root,'actual-cwd.txt');
+  fs.writeFileSync(script,"import os\nopen("+JSON.stringify(cwdfile)+",'w').write(os.getcwd())\nprint('{\"action\":\"continue\"}')\n");
+  assert.equal(await applyBeforeStartup(context),'continue');
+  assert.equal(path.resolve(fs.readFileSync(cwdfile,'utf8')),path.resolve(context.target));
+  const {EventEmitter}=require('node:events');
+  const timers=[],intervals=[],spawned=[];
+  const original={setTimeout:global.setTimeout,clearTimeout:global.clearTimeout,setInterval:global.setInterval};
+  const scheduled=new Module(bundled,module);scheduled.filename=bundled;scheduled.paths=module.paths;
+  scheduled.require=name=>name==='electron'?{app:{getVersion:()=> '0.1.5',isPackaged:true},BrowserWindow:class{},ipcMain:{}}:name==='node:child_process'?{spawn:(command,args,options)=>{
+    const child=new EventEmitter();child.stdout=new EventEmitter();spawned.push({child,command,args,options});return child;
+  }}:require(name);
+  scheduled._compile(fs.readFileSync(bundled,'utf8'),bundled);
+  try {
+    global.setTimeout=(callback,delay)=>{const handle={callback,delay,unref(){}};timers.push(handle);return handle};
+    global.clearTimeout=()=>{};
+    global.setInterval=(callback,delay)=>{const handle={callback,delay,unref(){}};intervals.push(handle);return handle};
+    scheduled.exports.checkAfterLoaded(context);
+    assert.equal(timers.length,1);assert.equal(timers[0].delay,1500);
+    assert.equal(intervals.length,0,'Automatic update checks must run only once at startup');
+    timers[0].callback();assert.equal(spawned.length,1);assert.equal(spawned[0].options.cwd,context.target);
+    const overlapping=scheduled.exports.checkForUpdates(context);
+    assert.equal(spawned.length,1,'Manual request overlapped the startup check');
+    spawned[0].child.emit('close',0);await Promise.resolve();await Promise.resolve();
+    await overlapping;
+    assert.equal(spawned.length,1,'Startup check completion started another automatic check');
+    const manual=scheduled.exports.checkForUpdates(context);
+    assert.equal(spawned.length,2,'Explicit manual check was disabled after startup');
+    spawned[1].child.emit('close',0);await manual;
+    assert.equal(intervals.length,0,'A repeat check was scheduled after completion');
+  } finally {Object.assign(global,original)}
+  console.log('ACTUAL_CONTROLLER_CWD_STARTUP_ONCE_MANUAL_NONOVERLAP_MALFORMED_TIMEOUT_RECOVERY_PASS');
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

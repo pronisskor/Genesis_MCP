@@ -1,0 +1,45 @@
+{
+  "name": "genesis-mcp",
+  "version": "0.1.1",
+  "description": "Genesis MCP: independent local MCP edition based on Genesis_newPY 0.2.8",
+  "private": true,
+  "type": "module",
+  "main": "build/desktop/entry.cjs",
+  "packageManager": "pnpm@10.30.3",
+  "scripts": {
+    "mcp:package": "node scripts/mcp/distribution/package.cjs",
+    "mcp:verify": "node scripts/mcp/verify.cjs packaging",
+    "typecheck:desktop": "tsc --noEmit -p tsconfig.desktop.json",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build && node scripts/stamp-app-preferences-build.mjs && tsc -p tsconfig.desktop.json --noEmit false && esbuild desktop/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=build/desktop/preload.cjs",
+    "dev": "vite --host 127.0.0.1",
+    "desktop": "electron .",
+    "openapi:types": "openapi-typescript frontend/generated/openapi.json -o frontend/generated/api.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "lucide-react": "0.400.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "22.19.15",
+    "@types/react": "18.3.27",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "electron": "41.0.2",
+    "electron-builder": "26.8.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.1",
+    "esbuild": "0.27.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}

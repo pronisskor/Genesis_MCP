@@ -1,0 +1,6 @@
+.h3-result-delete:hover{color:#ff9292}
+.h3-result-delete-overlay{z-index:1500}
+.h3-result-delete-dialog{max-width:480px}
+.h3-result-delete-name{overflow-wrap:anywhere;font-weight:600}
+.h3-result-delete-confirm{background:#b73b48;color:#fff;border:1px solid #d34c5a;border-radius:9px;padding:10px 20px;font:inherit;cursor:pointer}
+.h3-result-delete-confirm:disabled{opacity:.6;cursor:wait}

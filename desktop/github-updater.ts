@@ -1,0 +1,50 @@
+import {app,ipcMain,type BrowserWindow} from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {spawn} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {mcpPaths} from './mcp-context.js'
+type Status={currentVersion:string;state:string;availableVersion:string|null;canCheck:boolean}
+export function updateContext(){return app.isPackaged&&process.platform==='win32'?{target:path.dirname(app.getPath('exe'))}:undefined}
+type Context=NonNullable<ReturnType<typeof updateContext>>
+type UpdateLease={baseUrl:string;token:string;release:()=>Promise<void>}
+const updateLeases=new Set<UpdateLease>(),updateRequests=new Set<AbortController>(),startupTimers=new Set<NodeJS.Timeout>(),updateTasks=new Set<Promise<unknown>>()
+let updatesClosing=false
+export async function releaseUpdateConnections(){updatesClosing=true;for(const timer of startupTimers)clearTimeout(timer);startupTimers.clear();for(const controller of updateRequests)controller.abort();await Promise.allSettled([...updateTasks]);await Promise.allSettled([...updateLeases].map(lease=>lease.release()));updateLeases.clear()}
+function request(action:'status'|'check'|'apply'){const task=performRequest(action);updateTasks.add(task);return task.finally(()=>updateTasks.delete(task))}
+async function performRequest(action:'status'|'check'|'apply'){
+ if(updatesClosing)throw Error('UPDATE_WINDOW_CLOSED')
+ const paths=mcpPaths(),root=paths.packaged?paths.resourcesRoot!:paths.installationRoot
+ const client=await import(pathToFileURL(path.join(root,'mcp/service/client.mjs')).href) as {acquireService:(configuration:object,options:object)=>Promise<{baseUrl:string;token:string;release:()=>Promise<void>}>}
+ const lease=await client.acquireService(paths,{role:'gui'})
+ if(updatesClosing){await lease.release();throw Error('UPDATE_WINDOW_CLOSED')}
+ const controller=new AbortController();updateLeases.add(lease);updateRequests.add(controller)
+ try{const response=await fetch(lease.baseUrl+'/_gui/mcp/update',{method:'POST',headers:{'Content-Type':'application/json','X-Genesis-Token':lease.token},body:JSON.stringify({action}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(action==='check'?900000:120000)])});const value=await response.json();if(!response.ok)throw Error(value.error?.code||'UPDATE_FAILED');return value}
+ finally{updateLeases.delete(lease);updateRequests.delete(controller);await lease.release().catch(()=>{})}
+}
+let last:Status={currentVersion:app.getVersion(),state:'not_checked',availableVersion:null,canCheck:app.isPackaged}
+export function getUpdateStatus(context?:Context):Status{return context?last:{...last,state:'development',canCheck:false}}
+export async function checkForUpdates(context?:Context):Promise<Status>{if(!context)return getUpdateStatus();try{last=await request('check') as Status}catch{last={...last,state:'failed'}}return last}
+export function hasUnresolvedTransaction(cache:string){const file=path.join(cache,'transaction.json');if(!fs.existsSync(file))return false;try{return !['applied','rolled_back','aborted_busy'].includes(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'' )).state)}catch{return true}}
+export async function applyBeforeStartup(_context:Context):Promise<'continue'|'exit'|'blocked'>{
+ const paths=mcpPaths(),cache=path.join(paths.root,'updates')
+ if(hasUnresolvedTransaction(cache)){
+  try{
+   const journal=path.join(cache,'transaction.json'),row=JSON.parse(fs.readFileSync(journal,'utf8').replace(/^\uFEFF/,''))
+   const alive=(pid:number)=>{try{process.kill(pid,0);return true}catch{return false}}
+   if(alive(row.broker_pid))return 'blocked'
+   const helper=path.resolve(row.helper),expected=path.join(cache,'helpers',row.helper_sha256+'.ps1')
+   if(helper!==expected||fs.lstatSync(helper).isSymbolicLink()||createHash('sha256').update(fs.readFileSync(helper)).digest('hex')!==row.helper_sha256||path.resolve(row.target)!==paths.installationRoot||path.resolve(row.data_root)!==paths.root)return 'blocked'
+   const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe')
+   const child=spawn(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',helper,'-Journal',journal,'-Recover'],{windowsHide:true,stdio:'ignore'})
+   const code=await new Promise<number|null>(resolve=>{child.once('exit',resolve);child.once('error',()=>resolve(1))});if(code!==0)return 'blocked'
+   if(hasUnresolvedTransaction(cache))return 'blocked'
+  }catch{return 'blocked'}
+ }
+ if(!fs.existsSync(path.join(cache,'pending.json')))return 'continue'
+ try{const value=await request('apply');return value.action==='exit'?'exit':'continue'}catch(error){if(error instanceof Error&&error.message==='SERVICE_DRAINING')return 'continue';return 'blocked'}
+}
+export function registerUpdateSettings(window:BrowserWindow,context?:Context){const guard=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==window.webContents||event.senderFrame!==window.webContents.mainFrame)throw Error('앱에서 업데이트를 확인해 주세요.')};ipcMain.handle('genesis:update-status',async event=>{guard(event);if(context){try{last=await request('status') as Status}catch{}}return getUpdateStatus(context)});ipcMain.handle('genesis:check-updates',event=>{guard(event);return checkForUpdates(context)})}
+export function checkAfterLoaded(context:Context){if(updatesClosing)return;const timer=setTimeout(()=>{startupTimers.delete(timer);if(!updatesClosing)void checkForUpdates(context)},1500);startupTimers.add(timer);timer.unref()}
+export async function isolatedUpdateProbe(){return false}

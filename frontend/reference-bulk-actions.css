@@ -1,0 +1,13 @@
+.reference-selection-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 7px}
+.reference-selection-tools>span{margin-left:auto;font-size:12px;font-weight:600;color:#6373d3}
+.reference-selection-hint{font-size:11px;margin:0 0 12px}
+.reference-folder-move{flex-wrap:wrap}
+.reference-folder-move .reference-bulk-delete{display:inline-flex;align-items:center;gap:5px;color:#ad5265;margin-left:auto}
+.reference-capacity-hint{font-size:11px;line-height:1.6;color:#747ca5;margin:8px 0 14px}
+.reference-choice i.unchecked{background:#fff;border:1px solid #a9b2ce;padding:3px}
+.reference-empty-check{display:block;width:12px;height:12px}
+.reference-delete-names{max-height:140px;overflow:auto;padding-left:20px;font-size:12px;line-height:1.7;color:#7d88a3;overflow-wrap:anywhere}
+html[data-theme=dark] .reference-choice i.unchecked{background:#252b3a;border-color:#697591}
+html[data-theme=dark] .reference-selection-tools>span{color:#a8b2ff}
+html[data-theme=dark] .reference-folder-move .reference-bulk-delete{color:#e6a1b2}
+html[data-theme=dark] :is(.reference-capacity-hint,.reference-delete-names){color:#b7bfd9}

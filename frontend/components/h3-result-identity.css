@@ -1,0 +1,7 @@
+.h3-queue-identity{display:flex;align-items:center;gap:12px;min-width:0;margin:16px 0 0}
+.h3-queue-number{flex:none;border:1px solid var(--line,#58627d);border-radius:7px;padding:5px 10px;font-size:12px;white-space:nowrap}
+.h3-queue-title{font-size:14px;line-height:1.5;overflow-wrap:anywhere;min-width:0}
+.queue-composer-modal:has(.h3-queue-identity) .video-model-selector{display:none}
+.result-card:has(.h3-result-playback) .result-details{position:relative}
+.result-card:has(.h3-result-playback) .result-name{padding-right:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h3-result-playback{position:absolute;top:7px;right:14px;font-size:11px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}

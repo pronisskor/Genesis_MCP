@@ -1,0 +1,11 @@
+{
+  "upstream": "https://download.pytorch.org/torchaudio/models/wav2vec2_fairseq_base_ls960_asr_ls960.pth",
+  "upstream_sha256": "488fd4f16de84438ffc945334278c1b9fb9b7159a806c1080b16111a958c945d",
+  "converted_sha256": "ad9e91f29cd40b772c8d441378e51dc938c51a46160757546fcf9cdb3c9c3f57",
+  "license": "MIT",
+  "license_url": "https://raw.githubusercontent.com/pytorch/fairseq/ce6c9eeae163ac04b79539c78e74f292f29eaa18/LICENSE",
+  "torchaudio": "2.10.0",
+  "conversion": "official bundle removes unused fairseq aux indices1,2,3; state_dict only",
+  "model_api": "torchaudio.models.wav2vec2_base(aux_num_out=29)",
+  "language": "en"
+}

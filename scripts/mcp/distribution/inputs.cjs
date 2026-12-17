@@ -1,0 +1,5 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{ROOT}=require('../toolchain.cjs');
+const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function inputs(){const result={},skip=new Set(['node_modules','build','dist','vendor','.git','__pycache__','.pytest_cache']);function walk(file,name){if(skip.has(path.basename(file)))return;const stat=fs.lstatSync(file);if(stat.isSymbolicLink())throw Error('Linked source input');if(stat.isDirectory())for(const row of fs.readdirSync(file))walk(path.join(file,row),name+'/'+row);else if(stat.isFile()&&!/\.py[co]$/.test(name))result[name]=hash(file);}
+ for(const name of ['backend','desktop','frontend','mcp','scripts/mcp','scripts/newpy','scripts/github-auto-update','tests/mcp','notices','build-resources','.github','package.json','pnpm-lock.yaml','index.html','vite.config.ts','tsconfig.json','tsconfig.desktop.json','Genesis_MCP.cmd'])walk(path.join(ROOT,name),name);return result;}
+module.exports={inputs,hash};
