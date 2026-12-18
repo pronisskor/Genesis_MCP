@@ -1,13 +1,16 @@
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
+import {promisify} from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import {secret,unlinked,processAlive} from './layout.mjs';
 const delay=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
+const run=promisify(execFile);
 export class BackendHost{
  constructor(configuration,{spawnProcess=spawn}={}){
   this.configuration=configuration;this.connection=null;this.child=null;this.starting=null;this.exited=false;this.pid=null;
   this.record=path.join(configuration.dataRoot,'service','backend.json');
   this.spawnProcess=spawnProcess;
+  this.windowClosing=false;
  }
  configured(){
   const value=this.configuration;
@@ -42,7 +45,7 @@ export class BackendHost{
  async start(){
   if(this.connection)return this.connection;
   if(this.starting)return this.starting;
-  this.starting=(async()=>{const adopted=await this.adopt();if(adopted)return adopted;if(!this.configured())return null;return this.launch();})().finally(()=>{this.starting=null;});
+  this.starting=(async()=>{const adopted=await this.adopt();if(adopted)return adopted;if(this.windowClosing||!this.configured())return null;return this.launch();})().finally(()=>{this.starting=null;});
   return this.starting;
  }
  async launch(){
@@ -50,8 +53,10 @@ export class BackendHost{
   if(!fs.statSync(code).isDirectory())throw Error('백엔드 코드가 준비되지 않았습니다.');
   if(value.resourcesRoot&&fs.existsSync(path.join(value.resourcesRoot,'backend/genesis/runtime/resources/minigene-h3-support.zip'))){
    const preparation=await import('./preparation.mjs');
+   if(this.windowClosing)return null;
    await preparation.prepareMiniGeneSupport(value.resourcesRoot,value.python);
   }
+  if(this.windowClosing)return null;
   const args=['-B','-u','-c',"import sys,runpy; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module('genesis.runtime.server',run_name='__main__')",code,'--data-root',value.dataRoot,'--mcp-connection',this.record,...(value.modelRoot?['--model-root',value.modelRoot]:[]),...(value.packaged?['--installation-root',value.installationRoot]:[])];
   const environment={...process.env};
   for(const key of ['GENESIS_DATA_ROOT','GENESIS_MODEL_ROOT','GENESIS_TTS_RUNTIME','GENESIS_MUSIC_RUNTIME','GENESIS_CUT_RUNTIME','GENESIS_CUT_MODELS','GENESIS_CUT_CUDA_DLLS','GENESIS_FFMPEG','OPENAI_API_KEY','ANTHROPIC_API_KEY','CLAUDE_CODE_OAUTH_TOKEN','HF_TOKEN','HUGGING_FACE_HUB_TOKEN'])delete environment[key];
@@ -72,7 +77,7 @@ export class BackendHost{
    const response=await this.fetch('/health');if(!response.ok)throw Error('백엔드 준비 확인에 실패했습니다.');
    return this.connection;
   }catch(error){
-   if(this.connection)await this.stop();
+   if(this.connection&&!this.windowClosing)await this.stop();
    throw error;
   }
  }
@@ -88,6 +93,36 @@ export class BackendHost{
   const deadline=Date.now()+30000;
   while(this.alive()&&Date.now()<deadline)await delay(100);
   if(this.alive())throw Error('백엔드 종료를 확인하지 못했습니다.');
+  this.child=null;this.connection=null;this.exited=true;
+ }
+ async stopForGui(){
+  this.windowClosing=true;
+  if(this.starting){
+   const preparation=await import('./preparation.mjs');
+   await preparation.stopMiniGeneSupport();
+  }
+  if(this.pid!==null&&!this.child&&!this.connection&&this.starting){
+   await Promise.race([this.starting.catch(()=>{}),delay(2000)]);
+  }
+  if(this.connection){
+   try{
+    const response=await this.fetch('/_mcp-service/window-close',{method:'POST',signal:AbortSignal.timeout(1500)});
+    if(response.ok){
+     const deadline=Date.now()+6500;
+     while(this.alive()&&Date.now()<deadline)await delay(75);
+    }
+   }catch{ /* An unresponsive owned child is stopped below. */ }
+  }
+  const child=this.child;
+  if(this.alive()&&child?.pid===this.pid&&child.exitCode===null&&child.signalCode===null){
+   try{
+    if(process.platform==='win32')await run('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,timeout:3500});
+    else process.kill(-child.pid,'SIGKILL');
+   }catch(error){if(this.alive())throw error;}
+   const deadline=Date.now()+1500;
+   while(this.alive()&&Date.now()<deadline)await delay(75);
+  }
+  if(this.alive())throw Error('Genesis 소유 백엔드 종료를 확인하지 못했습니다.');
   this.child=null;this.connection=null;this.exited=true;
  }
 }

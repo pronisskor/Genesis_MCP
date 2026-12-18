@@ -8,6 +8,12 @@ export const loadCatalog=()=>read(catalogFile);
 function instance(ctx){const key=ctx.paths.dataRoot;if(!instances.has(key))instances.set(key,new Installer(ctx,loadCatalog()));const value=instances.get(key);value.ctx=ctx;return value;}
 export function busy(configuration){return !!instances.get(configuration.dataRoot)?.running;}
 export async function dispatch(args,ctx){return instance(ctx).dispatch(args);}
+export async function stopInstallation(configuration){
+ const job=instances.get(configuration.dataRoot)?.running;
+ if(!job)return;
+ if(job.state!=='applying')job.abort.abort();
+ await job.finished;
+}
 async function files(root,prefix=''){if(!prefix)unlinked(root);let rows=[];for(const row of await fs.promises.readdir(root,{withFileTypes:true})){if(row.isSymbolicLink())throw Error('LINKED_COMPONENT_FILE');const name=prefix+row.name,file=path.join(root,row.name);if(row.isDirectory())rows.push(...await files(file,name+'/'));else if(row.isFile())rows.push({name,file});else throw Error('LINKED_COMPONENT_FILE');}return rows;}
 async function verifyComponent(directory){const marker=read(path.join(directory,'COMPONENT.json'));if(!marker||!marker.files)throw Error('COMPONENT_MANIFEST_MISSING');const actual=await files(directory),mapped=new Map(actual.map(r=>[r.name,r.file]));if(actual.length!==Object.keys(marker.files).length+1)throw Error('COMPONENT_FILES_DIFFER');for(const[name,row]of Object.entries(marker.files)){const file=mapped.get(name);if(!file||fs.statSync(file).size!==row.bytes||await digest(file)!==row.sha256)throw Error('COMPONENT_INTEGRITY_FAILED');}return directory;}
 async function overlay(source,target){for(const row of await files(source)){if(row.name==='COMPONENT.json')continue;const file=owned(target,row.name);fs.mkdirSync(path.dirname(file),{recursive:true});if(fs.existsSync(file)&&await digest(file)!==await digest(row.file))throw Error('COMPONENT_FILE_CONFLICT');fs.copyFileSync(row.file,file);}}
@@ -85,7 +91,12 @@ export class Installer{
   const job={id:crypto.randomUUID(),feature:f,state:'downloading',progress:0,abort:new AbortController()};this.running=job;
   const record=state=>{job.state=state;const row={id:job.id,feature:f,state,phase:job.phase||null,progress:job.progress,...(job.error?{error:job.error}:{})};json(owned(this.root,'jobs/'+f+'.json'),row);json(owned(this.root,'history/'+job.id+'.json'),row);json(owned(this.root,'requests/'+key+'.json'),row);};job.phaseUpdate=(state,phase,progress)=>{job.phase=phase;job.progress=progress;record(state);fs.appendFileSync(owned(this.root,'history/'+job.id+'.events.jsonl'),JSON.stringify({at:new Date().toISOString(),state,phase,progress})+'\n');};record('running');
   // Async setup must outlive its HTTP request; publication waits for the idle fence.
-  setTimeout(()=>{void this.install(f,job).then(()=>record('completed'),error=>{job.error=job.abort.signal.aborted?'CANCELLED':String(error.message||'INSTALL_FAILED').slice(0,100);if(error.diagnostic)json(owned(this.root,'history/'+job.id+'-diagnostic.json'),{error:job.error,detail:String(error.diagnostic).slice(0,1000)});record(job.abort.signal.aborted?'cancelled':'failed');}).finally(()=>{this.running=null;});},0);return this.status(f);
+  job.finished=delay(0).then(()=>this.install(f,job)).then(()=>record('completed'),error=>{
+   job.error=job.abort.signal.aborted?'CANCELLED':String(error.message||'INSTALL_FAILED').slice(0,100);
+   if(error.diagnostic)json(owned(this.root,'history/'+job.id+'-diagnostic.json'),{error:job.error,detail:String(error.diagnostic).slice(0,1000)});
+   record(job.abort.signal.aborted?'cancelled':'failed');
+  }).finally(()=>{this.running=null;});
+  return this.status(f);
  }
  async get(row,job){
   const file={name:row.filename||row.id,attempt:1};

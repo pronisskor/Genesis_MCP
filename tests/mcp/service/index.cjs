@@ -67,6 +67,18 @@ async function main(){
   const releaseCode="import sys;sys.path.insert(0,"+JSON.stringify(configuration.code)+");from genesis.runtime.server import backend_lifetime_lease\nwith backend_lifetime_lease("+JSON.stringify(ROOT)+"):print('LEASE_ACQUIRED')";
   const released=spawnSync(configuration.python,['-B','-c',releaseCode],{windowsHide:true,encoding:'utf8'});
   assert.equal(released.status,0,released.stdout+released.stderr);assert(released.stdout.includes('LEASE_ACQUIRED'));
+  fs.unlinkSync(path.join(configuration.dataRoot,'release-fixture-job'));
+  const windowSession=await acquireService(configuration,options('gui'));leases.push(windowSession);
+  const agentSession=await acquireService(configuration,options('mcp'));leases.push(agentSession);
+  const resumed=await until(async()=>{const value=await windowSession.status();return value.backend_ready?value:false;});
+  const windowBroker=JSON.parse(fs.readFileSync(path.join(configuration.dataRoot,'service/connection.json'),'utf8')).pid;
+  await assert.rejects(()=>agentSession.shutdown(),/GUI_SESSION_REQUIRED/);
+  const third=await request(windowSession,'/jobs/image',body);assert.equal(third.response.status,200);
+  await until(async()=>{const row=await request(windowSession,'/jobs/'+third.value.id);return row.value.progress>=0.2;});
+  await windowSession.shutdown();
+  assert(!processAlive(windowBroker)&&!processAlive(resumed.backend_pid),'Closing the window must reap the broker and active Python backend.');
+  assert.equal(JSON.parse(fs.readFileSync(recordFile)).results.length,2,'Window close must preserve the two previously completed results.');
+  assert.equal(unrelated.exitCode,null,'Window close must leave unrelated processes alone.');
   const noPython={installationRoot:ROOT,dataRoot:path.join(out,'no-python-data'),code:path.join(ROOT,'backend')};
   const empty=await acquireService(noPython,options('gui'));leases.push(empty);
   const emptyStatus=await empty.status();assert.equal(emptyStatus.backend_ready,false);assert.equal(emptyStatus.setup_required,true);
@@ -79,8 +91,8 @@ async function main(){
   const actualNative=await acquireService({installationRoot:nativeRoot,dataRoot:path.join(out,'native-service-data'),packaged:true,serviceLauncher:{mode:'electron',executable}},{role:'gui'});leases.push(actualNative);
   const nativeStatus=await actualNative.status();assert.equal(nativeStatus.service_ready,true);assert.equal(nativeStatus.backend_ready,false);
   const nativeState=JSON.parse(fs.readFileSync(path.join(out,'native-service-data/service/connection.json'),'utf8'));
-  await actualNative.release();await until(()=>!processAlive(nativeState.pid),{timeout:45000});
-  const report={passed:true,actual_create_app:true,actual_manager:metrics.manager,same_manager_for_queue_voice_music:true,one_generation_executor:true,clients:3,broker_restart_adopted_same_backend:true,lost_connections_preserve_publication:true,saved_cpu_fixture_results:saved.results.length,unrelated_process_untouched:true,installation_update_lease_busy_then_released:true,without_python_status_works:true,missing_runtime_returns_needs_setup:true,actual_packaged_headless_service_entry:true,native_transport:native,development_toolchain:build.development_toolchain,actual_gpu_inference:false,original_runtime_modified:false};
+  await actualNative.shutdown();assert(!processAlive(nativeState.pid),'The packaged Electron service must exit on window shutdown.');
+  const report={passed:true,actual_create_app:true,actual_manager:metrics.manager,same_manager_for_queue_voice_music:true,one_generation_executor:true,clients:3,broker_restart_adopted_same_backend:true,lost_connections_preserve_publication:true,window_close_stops_active_backend:true,saved_cpu_fixture_results:saved.results.length,unrelated_process_untouched:true,installation_update_lease_busy_then_released:true,without_python_status_works:true,missing_runtime_returns_needs_setup:true,actual_packaged_headless_service_entry:true,native_transport:native,development_toolchain:build.development_toolchain,actual_gpu_inference:false,original_runtime_modified:false};
   fs.writeFileSync(path.join(out,'service-result.json'),JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify({...report,evidence:path.relative(ROOT,out).replaceAll('\\','/')}));
  }finally{

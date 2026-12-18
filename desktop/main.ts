@@ -20,6 +20,7 @@ app.setName(MCP_PRODUCT.name)
 app.setAppUserModelId(MCP_PRODUCT.appId)
 const backend = new McpBackendProcess()
 let quitting = false
+let shutdownComplete = false
 let mainWindow: BrowserWindow | undefined
 const updater = updateContext()
 // Electron's lock is scoped to the installation, independently of project data.
@@ -94,8 +95,14 @@ app.whenReady().then(async () => {
 })
 app.on('window-all-closed', () => app.quit())
 app.on('before-quit', event => {
-  if (quitting) return
+  if (shutdownComplete) return
   event.preventDefault()
+  if (quitting) return
   quitting = true
-  void releaseUpdateConnections().then(()=>backend.stop()).finally(() => app.quit())
+  void releaseUpdateConnections().finally(()=>backend.stop()).catch(error=>{
+    console.error('Genesis 종료 확인 실패',error)
+  }).finally(()=>{
+    shutdownComplete = true
+    app.quit()
+  })
 })

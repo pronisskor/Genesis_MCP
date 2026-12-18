@@ -59,6 +59,8 @@ async function installServiceEntry(directory,program){
  fs.copyFileSync(path.join(ROOT,'build/desktop/entry.cjs'),path.join(input,'build/desktop/entry.cjs'));
  const target=path.join(program,'resources/mcp/service');fs.mkdirSync(target,{recursive:true});
  for(const name of fs.readdirSync(path.join(ROOT,'mcp/service')))if(name.endsWith('.mjs'))fs.copyFileSync(path.join(ROOT,'mcp/service',name),path.join(target,name));
+ for(const name of ['contracts.mjs','security.mjs'])fs.copyFileSync(path.join(ROOT,'mcp',name),path.join(target,'..',name));
+ require('../../../scripts/mcp/distribution/npm-closure.cjs').closure(ROOT,['zod'],path.join(program,'resources'));
  const tools=toolchain().root,shared=require(path.join(tools,'scripts/github-auto-update/build.cjs'));
  await shared.asar.createPackage(input,path.join(program,'resources/app.asar'));
  await require(path.join(tools,'scripts/newpy/build.cjs')).stamp(path.join(program,'Genesis.exe'),path.join(program,'resources/app.asar'),'0.0.1');

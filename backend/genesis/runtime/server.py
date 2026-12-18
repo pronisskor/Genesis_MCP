@@ -204,6 +204,11 @@ def attach_mcp_lifecycle(app, installation_id, shutdown):
         shutdown()
         return {'accepted': True}
 
+    @app.post('/_mcp-service/window-close', include_in_schema=False)
+    def close_window():
+        shutdown()
+        return {'accepted': True}
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -240,8 +245,10 @@ def main():
         port = sock.getsockname()[1]
         publish_connection(port)
         print(json.dumps({"event": "listening", "port": port, "minigene_support_failed": support_failed}), flush=True)
-        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, access_log=False, log_level="warning"))
-        if os.environ.get('GENESIS_MCP_SERVICE') == '1':
+        mcp_service = os.environ.get('GENESIS_MCP_SERVICE') == '1'
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, access_log=False, log_level="warning",
+            timeout_graceful_shutdown=2 if mcp_service else None))
+        if mcp_service:
             identity = os.environ.get('GENESIS_MCP_INSTALLATION_ID', '')
             if len(identity) != 24 or any(c not in '0123456789abcdef' for c in identity):
                 raise ValueError('MCP 설치 식별을 확인하세요.')

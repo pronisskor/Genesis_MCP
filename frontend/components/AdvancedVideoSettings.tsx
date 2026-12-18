@@ -19,6 +19,8 @@ export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { 
   const [upscaleValid,setUpscaleValid] = useState(true)
   const {plan:currentPreview,error}=useVideoResolution(draft,caps)
   const valid = parseMP(mp)!==null
+  const firstPass = caps?.first_pass_steps
+  const refine = caps?.refine_steps
   useEffect(() => {
     if(currentPreview&&draft.resolution.target_mp==null)setMP(formatMP(currentPreview.target_mp))
   },[currentPreview,draft.resolution.target_mp])
@@ -65,7 +67,26 @@ export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { 
       {error&&<p className="error-text">{error}</p>}
     </div>
     <div className="advanced-section"><h3>{t("생성 설정")}</h3>
-      {caps?.first_pass_steps&&<><div className="setting-row"><label htmlFor="h3-first-pass-steps">{t('확대 전 계산 횟수')}</label><select id="h3-first-pass-steps" value={draft.h3_first_pass_steps??caps.first_pass_steps.default} onChange={e=>setDraft(previous=>({...previous,h3_first_pass_steps:Number(e.target.value)}))}>{Array.from({length:caps.first_pass_steps.max-caps.first_pass_steps.min+1},(_,index)=>index+caps.first_pass_steps!.min).map(count=><option key={count} value={count}>{count} + {caps.first_pass_steps!.refine} ({t('총')} {count+caps.first_pass_steps!.refine}{t('회')})</option>)}</select></div><p className="hint">{t('확대 후 마지막 1회는 유지합니다. 3회는 4단계용 LoRA, 4~7회는 8단계용 LoRA를 사용합니다. 4~6회는 시험 설정입니다.')}</p></>}
+      {firstPass&&<div className="setting-row">
+        <label htmlFor="h3-first-pass-steps">{t('1단계 · 확대 전 계산')}</label>
+        <select id="h3-first-pass-steps" value={draft.h3_first_pass_steps??firstPass.default} onChange={event=>{
+          const h3_first_pass_steps=Number(event.currentTarget.value)
+          setDraft(previous=>({...previous,h3_first_pass_steps}))
+        }}>
+          {Array.from({length:firstPass.max-firstPass.min+1},(_,index)=>firstPass.min+index).map(count=>
+            <option key={count} value={count}>{count}{t('회')}</option>)}
+        </select>
+      </div>}
+      {refine&&<div className="setting-row">
+        <label htmlFor="h3-refine-steps">{t('2단계 · 확대 후 보정')}</label>
+        <select id="h3-refine-steps" value={draft.h3_refine_steps??refine.default} onChange={event=>{
+          const h3_refine_steps=Number(event.currentTarget.value)
+          setDraft(previous=>({...previous,h3_refine_steps}))
+        }}>
+          {Array.from({length:refine.max-refine.min+1},(_,index)=>refine.min+index).map(count=>
+            <option key={count} value={count}>{count===0?t('0회 (보정 없음)'):`${count}${t('회')}`}</option>)}
+        </select>
+      </div>}
       <div className="setting-row"><label htmlFor="sampler">{t("샘플러")}</label><select id="sampler" value={draft.sampler} onChange={e => setDraft({ ...draft,sampler:e.target.value })}>{(caps?.samplers??['euler','heun']).map(s=><option value={s} key={s}>{s==='euler'?t('Euler'):s==='heun'?t('Heun'):s}</option>)}</select></div>
       {caps?.input_mode!=='references'&&<><div className="setting-row"><label htmlFor="interpolation">{t("사진 크기 변경")}</label><select id="interpolation" value={draft.image_interpolation} onChange={e => setDraft({ ...draft,image_interpolation:e.target.value as 'bicubic'|'bilinear' })}><option value="bicubic">{t("Bicubic")}</option><option value="bilinear">{t("Bilinear")}</option></select></div>
       <div className="setting-row"><label htmlFor="strength">{t("사진 반영 강도")}</label><div className="slider-row"><input id="strength" type="range" min="0" max="1" step="0.05" value={draft.image_condition_strength} onChange={e => setDraft({ ...draft,image_condition_strength:Number(e.target.value) })}/><span>{draft.image_condition_strength.toFixed(2)}</span></div></div>

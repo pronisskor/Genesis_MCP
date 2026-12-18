@@ -31,7 +31,7 @@ export class ServiceBroker{
    const descriptor={schema:1,product:PRODUCT.id,installation_id:this.paths.id,pid:process.pid,port:this.server.address().port,token:this.ownerToken,nonce:this.nonce};
    writePrivate(this.paths.descriptor,descriptor);this.timer=setInterval(()=>{void this.tick().catch(()=>{});},500);
    const provider=this.loadProvider();
-   void provider.then(value=>value?.restoreInstalledComponents?.(this.providerContext())).then(()=>this.backend.start()).catch(()=>{this.backendStartFailed=true;});
+   void provider.then(value=>value?.restoreInstalledComponents?.(this.providerContext())).then(()=>{if(!this.closing)return this.backend.start();}).catch(()=>{this.backendStartFailed=true;});
    // The packaged provider owns the independent always-on update check.
    // Its fixed local path cannot be selected by a tool caller.
    void provider.then(value=>value?.onStart?.(this.providerContext())).catch(()=>{this.updateCheckFailed=true;});
@@ -60,12 +60,19 @@ export class ServiceBroker{
     if(!this.owner(req,url)){respond(res,401,{error:{code:'SERVICE_AUTH_REQUIRED'}});return;}
     if(route==='/_service/session'&&req.method==='POST'){
      const body=await jsonBody(req);if(!['gui','mcp'].includes(body.role)){respond(res,422,{error:{code:'INVALID_ROLE'}});return;}
+     if(this.closing){respond(res,503,{error:{code:'SERVICE_DRAINING'}});return;}
      const grantId=body.role==='mcp'&&body.grant_id?this.grants.authenticate(body.grant_id,body.grant_token):null;
      const id=secret(),token=secret();this.sessions.set(id,{token,role:body.role,grantId,touched:Date.now()});
      respond(res,200,{id,token,baseUrl:'http://127.0.0.1:'+this.server.address().port,...this.readiness()});return;
     }
     if(route==='/_service/heartbeat'&&req.method==='POST'){const body=await jsonBody(req),session=this.sessions.get(body.id);if(!session){respond(res,404,{error:{code:'SESSION_MISSING'}});return;}session.touched=Date.now();respond(res,200,this.readiness());return;}
     if(route==='/_service/release'&&req.method==='POST'){const body=await jsonBody(req);this.sessions.delete(body.id);respond(res,200,{released:true});return;}
+    if(route==='/_service/shutdown'&&req.method==='POST'){
+     const {id}=await jsonBody(req,1024);
+     if(this.sessions.get(id)?.role!=='gui'){respond(res,403,{error:{code:'GUI_SESSION_REQUIRED'}});return;}
+     res.once('finish',()=>{void this.close({cancelActive:true}).catch(()=>{});});
+     respond(res,200,{accepted:true});return;
+    }
     if(route==='/_service/status'&&req.method==='GET'){respond(res,200,{...this.readiness(),sessions:this.sessions.size,backend_pid:this.backend.pid??this.backend.child?.pid??null});return;}
     respond(res,404,{error:{code:'UNKNOWN_SERVICE_ACTION'}});return;
    }
@@ -76,7 +83,7 @@ export class ServiceBroker{
      const body=await jsonBody(req,262144);
      if(!body||Object.keys(body).some(key=>!['tool','arguments'].includes(key)))throw fail('INVALID_INPUT');
      const args=parseCall(body.tool,body.arguments),grant=this.grants.authorize(session.grantId,body.tool,args);
-     if(this.paused)throw fail('SERVICE_DRAINING');
+     if(this.closing||this.paused)throw fail('SERVICE_DRAINING');
      const data=await this.dispatch(body.tool,args,grant);
      respond(res,200,{ok:true,data:publicData(data)});
     }catch(error){respond(res,200,publicError(error));}
@@ -101,7 +108,7 @@ export class ServiceBroker{
     }catch(error){respond(res,422,publicError(error));return;}
     respond(res,404,{error:{code:'UNKNOWN_GUI_ACTION'}});return;
    }
-   if(route.startsWith('/_mcp/')||this.paused){respond(res,403,publicError(fail(this.paused?'SERVICE_DRAINING':'PERMISSION_DENIED')));return;}
+   if(route.startsWith('/_mcp/')||route==='/_mcp-service/window-close'||this.paused){respond(res,403,publicError(fail(this.paused?'SERVICE_DRAINING':'PERMISSION_DENIED')));return;}
    if(session.role!=='gui'){respond(res,403,{error:{code:'MCP_ADAPTER_REQUIRED'}});return;}
    if(!this.backend.connection){
     if(route==='/health'&&req.method==='GET'){const readiness=this.readiness();respond(res,200,{status:readiness.state,release_track:PRODUCT.releaseTrack,video_ready:false,image_ready:false,models:null,video_models:[],image_models:null,image_engines:[],...readiness});return;}
@@ -115,6 +122,7 @@ export class ServiceBroker{
    url.searchParams.delete('token');
    const headers={};for(const key of ['content-type','range','if-none-match','if-modified-since'])if(req.headers[key])headers[key]=req.headers[key];
    let body;if(!['GET','HEAD'].includes(req.method)){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>67108864)throw Object.assign(Error('가져오기 파일 크기를 확인하세요.'),{status:413});chunks.push(chunk);}body=Buffer.concat(chunks);}
+   if(this.closing){respond(res,503,{error:{code:'SERVICE_DRAINING'}});return;}
    const response=await this.backend.fetch(url.pathname+url.search,{method:req.method,headers,...(body?{body}:{})});
    for(const key of ['content-type','content-length','content-range','accept-ranges','etag','last-modified','cache-control','content-security-policy','referrer-policy','x-content-type-options']){const value=response.headers.get(key);if(value)res.setHeader(key,value);}
    res.statusCode=response.status;
@@ -122,7 +130,7 @@ export class ServiceBroker{
   }finally{this.inflight--;this.lastUse=Date.now();}
  }
  async dispatch(tool,args,grant){
-  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.3',generation_admitted:false};
+  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.4',generation_admitted:false};
   if(tool==='genesis_setup')return this.setup(args,grant);
   if(!this.backend.connection)throw fail('NEEDS_SETUP');
   const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};
@@ -142,25 +150,26 @@ export class ServiceBroker{
   return this.setupProvider;
  }
  providerContext(grant){const owner=this;return {get configuration(){return owner.configuration;},paths:this.paths,grant,
-   busy:()=>this.backendActive(),clients:()=>({mcp:[...this.sessions.values()].filter(s=>s.role==='mcp').length,gui:[...this.sessions.values()].filter(s=>s.role==='gui').length}),
+   busy:()=>this.closing||this.backendActive(),clients:()=>({mcp:[...this.sessions.values()].filter(s=>s.role==='mcp').length,gui:[...this.sessions.values()].filter(s=>s.role==='gui').length}),
    publish:operation=>this.mutateIdle(operation),commitRuntime:(configuration,operation=async()=>{})=>this.mutateIdle(async()=>{
     const previous=this.configuration;await this.backend.stop();let rollback;
-    try{rollback=await operation();replaceConfiguration(this.paths,configuration);this.configuration={...configuration};this.backend=new BackendHost(this.configuration);await this.backend.start();this.backendStartFailed=false;}
-    catch(error){try{await this.backend.stop();if(rollback)await rollback();replaceConfiguration(this.paths,previous);this.configuration=previous;this.backend=new BackendHost(previous);await this.backend.start();}catch{this.backendStartFailed=true;}throw error;}
-   }),abortUpdate:async record=>{(await import('./maintenance.mjs')).finishMaintenance(this.paths,record);this.paused=false;await this.backend.start();},drainForUpdate:async record=>{
-    if(this.paused||this.inflight>1||await this.setupProvider?.busy?.(this.configuration)||[...this.sessions.values()].some(s=>s.role==='mcp')||this.sessions.size>1)throw fail('SERVICE_DRAINING');
+    try{rollback=await operation();replaceConfiguration(this.paths,configuration);this.configuration={...configuration};this.backend=new BackendHost(this.configuration);if(!this.closing)await this.backend.start();this.backendStartFailed=false;}
+    catch(error){try{await this.backend.stop();if(rollback)await rollback();replaceConfiguration(this.paths,previous);this.configuration=previous;this.backend=new BackendHost(previous);if(!this.closing)await this.backend.start();}catch{this.backendStartFailed=true;}throw error;}
+   }),abortUpdate:async record=>{(await import('./maintenance.mjs')).finishMaintenance(this.paths,record);this.paused=false;if(!this.closing)await this.backend.start();},drainForUpdate:async record=>{
+   if(this.closing||this.paused||this.inflight>1||await this.setupProvider?.busy?.(this.configuration)||[...this.sessions.values()].some(s=>s.role==='mcp')||this.sessions.size>1)throw fail('SERVICE_DRAINING');
     this.paused=true;let marked=false;
     try{if(await this.backendActive())throw fail('SERVICE_DRAINING');beginMaintenance(this.paths,record);marked=true;await this.backend.stop();}
     catch(error){this.paused=false;if(marked)(await import('./maintenance.mjs')).finishMaintenance(this.paths,record);throw error;}
    }};}
  async mutateIdle(operation){
-  if(this.paused||this.inflight!==0)throw fail('SERVICE_DRAINING');
+  if(this.closing||this.paused||this.inflight!==0)throw fail('SERVICE_DRAINING');
   this.paused=true;
-  try{if(await this.backendActive())throw fail('SERVICE_DRAINING');return await operation();}
+  try{if(await this.backendActive()||this.closing)throw fail('SERVICE_DRAINING');return await operation();}
   finally{this.paused=false;}
  }
  async setup(args,grant){
   const provider=await this.loadProvider();if(!provider)throw fail('NEEDS_SETUP');
+  if(this.closing)throw fail('SERVICE_DRAINING');
   return provider.dispatch(args,this.providerContext(grant));
  }
  async active(){
@@ -180,9 +189,21 @@ export class ServiceBroker{
   if(this.sessions.size||this.inflight||Date.now()-this.lastUse<this.idleMilliseconds)return;
   await this.close();
  }
- async close(){
+ async close({cancelActive=false}={}){
   if(this.closing)return;this.closing=true;clearInterval(this.timer);
-  try{await this.backend.stop();await new Promise(resolve=>this.server?this.server.close(resolve):resolve());await this.cleanup();this.onClose?.();}
+  try{
+   if(cancelActive){
+    this.sessions.clear();
+    await this.setupProvider?.stopInstallation?.(this.configuration).catch(()=>{});
+    await this.backend.stopForGui();
+   }else await this.backend.stop();
+   await new Promise(resolve=>{
+    if(!this.server){resolve();return;}
+    this.server.close(resolve);
+    if(cancelActive)this.server.closeAllConnections();
+   });
+   await this.cleanup();this.onClose?.();
+  }
   catch(error){this.closing=false;this.lastUse=Date.now();this.timer=setInterval(()=>{void this.tick().catch(()=>{});},500);throw error;}
  }
  async cleanup(){

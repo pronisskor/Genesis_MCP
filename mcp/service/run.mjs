@@ -8,7 +8,10 @@ const configuration=JSON.parse(fs.readFileSync(unlinked(path.resolve(file)),'utf
 const expected=layout(configuration.installationRoot,configuration.dataRoot);
 if(path.resolve(file)!==expected.configuration)throw Error('MCP 서비스 설정 경계를 확인하세요.');
 const broker=new ServiceBroker(configuration);
-broker.onClose=()=>{globalThis.__genesisMcpElectronExit?.(0);};
+broker.onClose=()=>{
+ if(globalThis.__genesisMcpElectronExit)globalThis.__genesisMcpElectronExit(0);
+ else process.exit(0);
+};
 try{await broker.start();}catch(error){
  process.stderr.write(JSON.stringify({event:'mcp-service-start-failed',code:error.message==='SERVICE_ALREADY_STARTING'?'SERVICE_ALREADY_STARTING':'SERVICE_START_FAILED'})+'\n');
  process.exitCode=1;globalThis.__genesisMcpElectronExit?.(1);

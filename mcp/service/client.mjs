@@ -52,8 +52,18 @@ export async function acquireService(configuration,{role='gui',grantId,grantToke
  const found=await ensureService(configuration,{launch}),lease=await control(found.info,'session',{role,...(grantId?{grant_id:grantId,grant_token:grantToken}:{})});
  const heartbeat=setInterval(()=>{void control(found.info,'heartbeat',{id:lease.id}).catch(()=>{});},heartbeatMilliseconds);heartbeat.unref?.();
  let released=false;
+ const endHeartbeat=()=>{released=true;clearInterval(heartbeat);};
  return {...lease,status:()=>control(found.info,'status'),
-  release:async()=>{if(released)return;released=true;clearInterval(heartbeat);await control(found.info,'release',{id:lease.id});}
+  release:async()=>{if(released)return;endHeartbeat();await control(found.info,'release',{id:lease.id});},
+  shutdown:async()=>{
+   if(released)return;
+   endHeartbeat();
+   if(!processAlive(found.info.pid))return;
+   await control(found.info,'shutdown',{id:lease.id});
+   const deadline=Date.now()+15000;
+   while(processAlive(found.info.pid)&&Date.now()<deadline)await delay(75);
+   if(processAlive(found.info.pid))throw Error('Genesis 백그라운드 서비스 종료를 확인하지 못했습니다.');
+  }
  };
 }
 
