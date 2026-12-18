@@ -1,6 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {digest,owned,unlinked,json,read,space,download,extract,removeOwn,run} from './io.mjs';
+import {voiceReferenceWheels,voiceReferenceReady,stageVoiceReference,publishVoiceReference} from './voice-reference.mjs';
 const catalogFile=fileURLToPath(new URL('./catalog.json',import.meta.url));
 const titles={'common-runtime':'기본 실행환경','mcp-node':'MCP 연결 도구',video:'MiniMax H3 영상',image:'Z-Image 이미지',voice:'VoxCPM 음성',music:'ACE-Step 노래',hyperframes:'HyperFrames 편집',editing:'HyperFrames 편집',upscale:'업스케일',cut:'기존 컷 편집',asr:'자동 음성 인식'};
 const instances=new Map(),aliases=f=>f==='editing'?'hyperframes':f;
@@ -29,7 +30,7 @@ async function moveRuntime(source,target){
 }
 export class Installer{
  constructor(ctx,catalog){this.ctx=ctx;this.catalog=catalog;this.root=owned(ctx.paths.dataRoot,'setup');this.cache=owned(this.root,'downloads');this.receipts=owned(this.root,'installed');this.running=null;fs.mkdirSync(this.receipts,{recursive:true});}
- receipt(feature){
+ receipt(feature,{allowMissingReference=false}={}){
   const row=read(owned(this.receipts,aliases(feature)+'.json'),null);
   if(!row)return null;
   if(row.source==='validated-local-link'){
@@ -48,6 +49,7 @@ export class Installer{
    const file=owned(modelRoot,model.target);
    if(!fs.existsSync(file)||fs.statSync(file).size!==model.bytes)return null;
   }
+  if(feature==='voice'&&!allowMissingReference&&!voiceReferenceReady(paths.dataRoot))return null;
   if(feature==='hyperframes'&&!fs.existsSync(owned(paths.dataRoot,'mcp/hyperframes-toolchain.json')))return null;
   return row;
  }
@@ -61,13 +63,19 @@ export class Installer{
   if(f==='hyperframes')result.push(find('mcp-node'),find('hyperframes-0.10.46'),find('chromium'),find('ffmpeg-9.0.1-win64'));
   return [...result,...(this.catalog.models[f]||[])];
  }
+ installationPlan(feature){
+  const repair=feature==='voice'&&!voiceReferenceReady(this.ctx.paths.dataRoot)&&!!this.receipt(feature,{allowMissingReference:true});
+  const rows=repair?voiceReferenceWheels:this.dependencies(feature);
+  return {repair,rows:feature==='voice'&&!repair?[...rows,...voiceReferenceWheels]:rows};
+ }
  manifest(feature){
-  const f=aliases(feature),rows=this.dependencies(f),unavailable=['upscale','cut','asr'].includes(f),receipt=this.receipt(f),ready=!!receipt;
+  const f=aliases(feature),{rows,repair}=this.installationPlan(f),unavailable=['upscale','cut','asr'].includes(f),receipt=this.receipt(f),ready=!!receipt;
   const missing=[];
   if(!ready){
-   if(f!=='mcp-node'&&!this.receipt('common-runtime'))missing.push('Python 실행환경');
+   if(!repair&&f!=='mcp-node'&&!this.receipt('common-runtime'))missing.push('Python 실행환경');
    if((f==='mcp-node'||f==='hyperframes')&&!this.receipt('mcp-node'))missing.push('Node.js 실행 도구');
-   if(['video','image','voice','music'].includes(f))missing.push(titles[f]+' 모델 및 구성');
+   if(repair)missing.push('참조 음성 처리 라이브러리');
+   else if(['video','image','voice','music'].includes(f))missing.push(titles[f]+' 모델 및 구성');
    if(f==='hyperframes')missing.push('HyperFrames 편집 도구');
   }
   return{feature:f,title:titles[f],ready,missing,source:receipt?.source||null,available:ready||!unavailable&&rows.every(r=>r.published),reason:ready?null:unavailable?'이 기능의 Windows 선택 설치 파일은 준비 중입니다.':rows.some(r=>!r.published)?'이 기능의 다운로드 파일은 공개 준비 중입니다.':null,download_bytes:rows.reduce((s,r)=>s+r.bytes,0),additional_space_bytes:rows.reduce((s,r)=>s+(r.target?r.bytes:r.expanded_bytes||r.bytes*4),0),components:rows.map(r=>({id:r.id,version:r.version||null,url:r.url,bytes:r.bytes,sha256:r.sha256,license:r.license,license_url:r.license_url||null,published:r.published}))};
@@ -107,11 +115,24 @@ export class Installer{
  async unpack(row,stage,job){const archive=await this.get(row,job),destination=owned(stage,'unpack-'+crypto.randomUUID());await extract(archive,destination,{maximumBytes:row.expanded_bytes,maximumFiles:row.files,signal:job.abort.signal,only:row.id==='mcp-node'?'node':'all'});if(row.id!=='mcp-node'&&row.id!=='chromium'&&row.id!=='pip'&&row.id!=='h3-support')await verifyComponent(destination);return destination;}
  async publish(operation,job){for(let attempt=0;attempt<600;attempt++){job.abort.signal.throwIfAborted();try{return await operation();}catch(e){if(e.code!=='SERVICE_DRAINING'&&e.message!=='SERVICE_DRAINING')throw e;await new Promise(r=>setTimeout(r,100));}}throw Error('WAITING_FOR_IDLE');}
  async install(feature,job){
-  const stage=owned(this.root,'staging/'+job.id);let candidate;fs.mkdirSync(stage,{recursive:true});const rows=this.dependencies(feature),find=id=>rows.find(r=>r.id===id);space(this.root,this.manifest(feature).additional_space_bytes+256*1024**2);
+  const stage=owned(this.root,'staging/'+job.id);let candidate;fs.mkdirSync(stage,{recursive:true});const {repair,rows}=this.installationPlan(feature),find=id=>rows.find(r=>r.id===id);space(this.root,this.manifest(feature).additional_space_bytes+256*1024**2);
   try{
    // Download only this chosen feature and its declared dependencies.
    const obtained=new Map();job.transfers=new Map();job.activeTransfers=new Map();job.transferStarted=Date.now();job.transferTotal=rows.reduce((sum,row)=>sum+row.bytes,0);job.transferAbort=new AbortController();job.phaseUpdate('downloading','downloading',0);let cursor=0,transferError;
    await Promise.allSettled(Array.from({length:Math.min(4,rows.length)},async()=>{while(cursor<rows.length&&!transferError){const row=rows[cursor++];try{job.abort.signal.throwIfAborted();obtained.set(row.id,await this.get(row,job));job.transfers.set(row.sha256,row.bytes);}catch(error){if(!transferError)transferError=error;job.transferAbort.abort();}}}));if(transferError)throw transferError;job.phaseUpdate('installing','copying_runtime',.8);
+   let referenceLibraries;
+   if(repair){
+    const {configuration,paths}=this.ctx;
+    job.phaseUpdate('installing','installing_libraries',.84);
+    referenceLibraries=await stageVoiceReference({stage,python:configuration.python,runtime:configuration.generationRuntime.runtime_root,obtained,signal:job.abort.signal});
+    job.phaseUpdate('waiting_for_idle','waiting_for_idle',.96);
+    await this.publish(()=>this.ctx.publish(async()=>{
+     job.phaseUpdate('applying','applying',.98);
+     await publishVoiceReference(paths.dataRoot,stage,referenceLibraries);
+    }),job);
+    job.progress=1;
+    return;
+   }
    const runtime=owned(this.ctx.paths.dataRoot,'runtime'),hasRuntime=!!this.ctx.configuration.python,needsMl=['video','image','voice','music'].includes(feature),needsRuntime=feature!=='mcp-node';let configuration=this.ctx.configuration;
    if(needsRuntime){
     candidate=owned(stage,'runtime');fs.mkdirSync(candidate,{recursive:true});if(hasRuntime)await fs.promises.cp(unlinked(configuration.generationRuntime.runtime_root),candidate,{recursive:true,dereference:false});else{await overlay(await this.unpack(find('python-3.13.18-cp313-win-amd64'),stage,job),candidate);const pip=await this.unpack(find('pip'),stage,job);await overlay(pip,owned(candidate,'Lib/site-packages'));}
@@ -122,6 +143,7 @@ export class Installer{
     job.phaseUpdate('installing','installing_libraries',.84);await run(owned(candidate,'python.exe'),['-I','-B','-m','pip','install','--isolated','--no-index','--no-deps','--no-compile','--disable-pip-version-check','--no-cache-dir','--upgrade','--target',owned(candidate,'Lib/site-packages'),'--find-links',wheelCache,'--require-hashes','-r',requirement],{signal:job.abort.signal,env:{PYTHONDONTWRITEBYTECODE:'1'}});
     // Selected overrides use the original per-engine package bytes, no new Python.
     for(const name of ['h3','tts']){const row=find('engine-dependencies-'+name);if(row){const dest=owned(candidate,'engine-dependencies/'+name);if(fs.existsSync(dest))removeOwn(candidate,dest);fs.mkdirSync(dest,{recursive:true});await overlay(await this.unpack(row,stage,job),dest);}}
+    if(feature==='voice')referenceLibraries=await stageVoiceReference({stage,python:owned(candidate,'python.exe'),runtime:candidate,obtained,signal:job.abort.signal});
     job.phaseUpdate('validating','hashing_inventory',.87);const entries=(await files(candidate)).filter(row=>!['FILES.sha256','generation-runtime.json'].includes(row.name)),hashes=new Array(entries.length);let hashCursor=0,checked=0;const checkedHashes=await Promise.allSettled(Array.from({length:4},async()=>{while(hashCursor<entries.length){job.abort.signal.throwIfAborted();const index=hashCursor++,row=entries[index];hashes[index]=await digest(row.file)+'  '+row.name+'\n';job.progress=.87+.05*(++checked)/entries.length;}}));const failedHash=checkedHashes.find(r=>r.status==='rejected');if(failedHash)throw failedHash.reason;fs.writeFileSync(owned(candidate,'FILES.sha256'),hashes.join(''));
     const manifest=structuredClone(this.catalog.runtime_template);manifest.inventory.sha256=await digest(owned(candidate,'FILES.sha256'));manifest.provenance.installer={product:'com.genesis.mcp',av:'18.1.1',wheels:this.catalog.wheels.filter(w=>w.group==='base'||needsMl).map(w=>({name:w.name,version:w.version,sha256:w.sha256}))};json(owned(candidate,'generation-runtime.json'),manifest);const identity=await digest(owned(candidate,'generation-runtime.json'));
     configuration={...configuration,python:path.join(runtime,'python.exe'),generationRuntime:{mode:'common',python_executable:path.join(runtime,'python.exe'),runtime_root:runtime,identity_path:path.join(runtime,'generation-runtime.json'),identity_sha256:identity}};
@@ -138,12 +160,16 @@ export class Installer{
     job.phaseUpdate('applying','applying',.98);
     // No cancellation once publishing begins; journal permits deterministic recovery.
     const runtimeConfig=owned(this.root,'runtime.json'),oldConfig=read(runtimeConfig,null);json(owned(this.root,'transaction.json'),{schema:1,state:'prepared',owner_pid:process.pid,runtime,backup,candidate,old_config:oldConfig,next_config:needsRuntime?{schema_version:1,generation_runtime_root:runtime,generation_runtime_sha256:next.generationRuntime.identity_sha256}:null});
-    const rollback=async()=>{if(needsRuntime){if(fs.existsSync(backup)){if(fs.existsSync(runtime))await moveRuntime(runtime,owned(stage,'failed-runtime'));await moveRuntime(backup,runtime);}else if(!oldConfig&&!fs.existsSync(candidate)&&fs.existsSync(runtime)){await moveRuntime(runtime,owned(stage,'failed-runtime'));}if(oldConfig)json(runtimeConfig,oldConfig);else if(fs.existsSync(runtimeConfig))fs.unlinkSync(runtimeConfig);}json(owned(this.root,'transaction.json'),{schema:1,state:'rolled_back'});};
+    let rollbackReference;
+    const rollback=async()=>{if(needsRuntime){if(fs.existsSync(backup)){if(fs.existsSync(runtime))await moveRuntime(runtime,owned(stage,'failed-runtime'));await moveRuntime(backup,runtime);}else if(!oldConfig&&!fs.existsSync(candidate)&&fs.existsSync(runtime)){await moveRuntime(runtime,owned(stage,'failed-runtime'));}if(oldConfig)json(runtimeConfig,oldConfig);else if(fs.existsSync(runtimeConfig))fs.unlinkSync(runtimeConfig);}if(rollbackReference)await rollbackReference();json(owned(this.root,'transaction.json'),{schema:1,state:'rolled_back'});};
     try{
     for(const row of publications){fs.mkdirSync(path.dirname(row.target),{recursive:true});unlinked(row.target);if(fs.existsSync(row.target)){if(row.file){if(await digest(row.target)!==await digest(row.source))throw Error('EXISTING_COMPONENT_DIFFERS');}continue;}if(row.model){try{fs.renameSync(row.source,row.target)}catch(e){if(e.code!=='EXDEV')throw e;await fs.promises.copyFile(row.source,row.target,fs.constants.COPYFILE_EXCL);if(await digest(row.target)!==row.sha256)throw Error('MODEL_PUBLISH_INTEGRITY');fs.unlinkSync(row.source);}}else if(row.file)await fs.promises.copyFile(row.source,row.target,fs.constants.COPYFILE_EXCL);else fs.renameSync(row.source,row.target);}
     if(needsRuntime){if(fs.existsSync(runtime))await moveRuntime(runtime,backup);await moveRuntime(candidate,runtime);json(runtimeConfig,{schema_version:1,generation_runtime_root:runtime,generation_runtime_sha256:next.generationRuntime.identity_sha256});}
     if(next.serviceNode)json(owned(this.root,'node.json'),next.serviceNode);
-    if(feature==='voice')json(owned(next.resourcesRoot,'voxcpm2-runtime.json'),{root:owned(this.ctx.paths.dataRoot,'tts')});
+    if(feature==='voice'){
+     rollbackReference=await publishVoiceReference(this.ctx.paths.dataRoot,stage,referenceLibraries);
+     json(owned(next.resourcesRoot,'voxcpm2-runtime.json'),{root:owned(this.ctx.paths.dataRoot,'tts')});
+    }
     if(feature==='music')json(owned(this.ctx.paths.dataRoot,'music-runtime.json'),{root:modelRoot,sdk:path.join(product,'h3-workflow-engine/build/ComfyUI')});
     if(feature==='hyperframes'){
      const tools={version:'0.10.46',node:next.serviceNode.executable,cli:owned(this.ctx.paths.dataRoot,'tools/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs'),browser:owned(this.ctx.paths.dataRoot,'tools/chromium/chrome-headless-shell-win64/chrome-headless-shell.exe'),ffmpeg:owned(this.ctx.paths.dataRoot,'tools/ffmpeg/ffmpeg.exe'),ffprobe:owned(this.ctx.paths.dataRoot,'tools/ffmpeg/ffprobe.exe')};

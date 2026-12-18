@@ -12,8 +12,9 @@ type UpdateLease={baseUrl:string;token:string;release:()=>Promise<void>}
 const updateLeases=new Set<UpdateLease>(),updateRequests=new Set<AbortController>(),startupTimers=new Set<NodeJS.Timeout>(),updateTasks=new Set<Promise<unknown>>()
 let updatesClosing=false
 export async function releaseUpdateConnections(){updatesClosing=true;for(const timer of startupTimers)clearTimeout(timer);startupTimers.clear();for(const controller of updateRequests)controller.abort();await Promise.allSettled([...updateTasks]);await Promise.allSettled([...updateLeases].map(lease=>lease.release()));updateLeases.clear()}
-function request(action:'status'|'check'|'apply'){const task=performRequest(action);updateTasks.add(task);return task.finally(()=>updateTasks.delete(task))}
-async function performRequest(action:'status'|'check'|'apply'){
+type UpdateAction='status'|'check'|'apply'|'finish-startup'
+function request(action:UpdateAction){const task=performRequest(action);updateTasks.add(task);return task.finally(()=>updateTasks.delete(task))}
+async function performRequest(action:UpdateAction){
  if(updatesClosing)throw Error('UPDATE_WINDOW_CLOSED')
  const paths=mcpPaths(),root=paths.packaged?paths.resourcesRoot!:paths.installationRoot
  const client=await import(pathToFileURL(path.join(root,'mcp/service/client.mjs')).href) as {acquireService:(configuration:object,options:object)=>Promise<{baseUrl:string;token:string;release:()=>Promise<void>}>}
@@ -46,5 +47,14 @@ export async function applyBeforeStartup(_context:Context):Promise<'continue'|'e
  try{const value=await request('apply');return value.action==='exit'?'exit':'continue'}catch(error){if(error instanceof Error&&error.message==='SERVICE_DRAINING')return 'continue';return 'blocked'}
 }
 export function registerUpdateSettings(window:BrowserWindow,context?:Context){const guard=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==window.webContents||event.senderFrame!==window.webContents.mainFrame)throw Error('앱에서 업데이트를 확인해 주세요.')};ipcMain.handle('genesis:update-status',async event=>{guard(event);if(context){try{last=await request('status') as Status}catch{}}return getUpdateStatus(context)});ipcMain.handle('genesis:check-updates',event=>{guard(event);return checkForUpdates(context)})}
-export function checkAfterLoaded(context:Context){if(updatesClosing)return;const timer=setTimeout(()=>{startupTimers.delete(timer);if(!updatesClosing)void checkForUpdates(context)},1500);startupTimers.add(timer);timer.unref()}
+export function checkAfterLoaded(context:Context){
+ if(updatesClosing)return
+ const timer=setTimeout(()=>{
+  startupTimers.delete(timer)
+  if(updatesClosing)return
+  void request('finish-startup').catch(()=>{})
+  void checkForUpdates(context)
+ },1500)
+ startupTimers.add(timer);timer.unref()
+}
 export async function isolatedUpdateProbe(){return false}

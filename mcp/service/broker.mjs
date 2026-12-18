@@ -31,7 +31,12 @@ export class ServiceBroker{
    const descriptor={schema:1,product:PRODUCT.id,installation_id:this.paths.id,pid:process.pid,port:this.server.address().port,token:this.ownerToken,nonce:this.nonce};
    writePrivate(this.paths.descriptor,descriptor);this.timer=setInterval(()=>{void this.tick().catch(()=>{});},500);
    const provider=this.loadProvider();
-   void provider.then(value=>value?.restoreInstalledComponents?.(this.providerContext())).then(()=>{if(!this.closing)return this.backend.start();}).catch(()=>{this.backendStartFailed=true;});
+   this.componentsRestored=provider.then(value=>value?.restoreInstalledComponents?.(this.providerContext()));
+   this.startupReady=this.componentsRestored.then(async transactionId=>{
+    if(this.closing)return null;
+    const connection=await this.backend.start();
+    return connection||!this.backend.configured()?transactionId:null;
+   }).catch(()=>{this.backendStartFailed=true;return null;});
    // The packaged provider owns the independent always-on update check.
    // Its fixed local path cannot be selected by a tool caller.
    void provider.then(value=>value?.onStart?.(this.providerContext())).catch(()=>{this.updateCheckFailed=true;});
@@ -97,8 +102,15 @@ export class ServiceBroker{
      if(route==='/_gui/mcp/revoke'&&req.method==='POST'){const body=await jsonBody(req,1024);if(Object.keys(body).join()!=='id')throw fail('INVALID_INPUT');respond(res,200,this.grants.revoke(body.id));return;}
      if(route==='/_gui/mcp/setup'&&req.method==='POST'){const args=parseCall('genesis_setup',await jsonBody(req,4096));respond(res,200,await this.setup(args,{id:'gui',setup_features:[args.feature]}));return;}
      if(route==='/_gui/mcp/update'&&req.method==='POST'){
-      const body=await jsonBody(req,1024);if(Object.keys(body).join()!=='action'||!['status','check','apply'].includes(body.action))throw fail('INVALID_INPUT');
+      const body=await jsonBody(req,1024);if(Object.keys(body).join()!=='action'||!['status','check','apply','finish-startup'].includes(body.action))throw fail('INVALID_INPUT');
       const provider=await this.loadProvider();if(!provider?.update)throw fail('NEEDS_SETUP');
+      if(body.action==='finish-startup'){
+       this.updateCleanup??=this.startupReady.then(transactionId=>{
+        if(transactionId&&!this.closing&&!this.paused)return provider.cleanupCompletedUpdates?.(this.providerContext(),transactionId,()=>!this.closing&&!this.paused);
+       }).catch(()=>{});
+       respond(res,200,{accepted:true});return;
+      }
+      if(body.action==='apply')await this.componentsRestored;
       respond(res,200,await provider.update(body,this.providerContext()));return;
      }
      if(route==='/_gui/mcp/maintenance'&&req.method==='POST'){
@@ -130,7 +142,7 @@ export class ServiceBroker{
   }finally{this.inflight--;this.lastUse=Date.now();}
  }
  async dispatch(tool,args,grant){
-  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.4',generation_admitted:false};
+  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.5',generation_admitted:false};
   if(tool==='genesis_setup')return this.setup(args,grant);
   if(!this.backend.connection)throw fail('NEEDS_SETUP');
   const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};

@@ -55,6 +55,7 @@ class SpeechService:
         self.runtime_root = runtime_directory(configured=runtime_root)
         self.generation_runtime = validate_runtime_context(generation_runtime) if generation_runtime is not None else None
         self.common_runtime = self.generation_runtime if self.generation_runtime is not None and self.generation_runtime.mode == 'common' else None
+        self.managed_reference = self.common_runtime is not None and self.runtime_root.resolve() == self.root.resolve()
         self.installer = RuntimeInstaller(self.runtime_root, runtime=self.common_runtime) if self.common_runtime else RuntimeInstaller(self.runtime_root)
         self.lock = threading.RLock()
         self.active = None
@@ -67,8 +68,16 @@ class SpeechService:
     def health(self):
         setup = self.installer.status()
         available = (ready(self.runtime_root, runtime=self.common_runtime) if self.common_runtime else ready(self.runtime_root)) and not setup['active'] and setup['state'] != 'failed'
+        if self.managed_reference and self._reference_packages() is None:
+            available = False
         with self.lock:
             return {'ready': available, 'active': self.active is not None, 'setup': setup}
+
+    def _reference_packages(self):
+        folder = self.root.resolve() / 'reference-dependencies'
+        if (folder / 'genesis-voice-reference.json').is_file() and folder.resolve() == folder:
+            return folder
+        return None
 
     def install(self):
         with self.lock:
@@ -288,12 +297,16 @@ class SpeechService:
             packages = engine_packages(self.common_runtime.runtime_root, 'tts')
             if packages is None:
                 raise ValueError('공통 Python의 음성 패키지를 다시 준비하세요.')
+            reference_packages = self._reference_packages() if self.managed_reference else None
+            if self.managed_reference and reference_packages is None:
+                raise ValueError('참조 음성 처리 라이브러리를 먼저 설치하세요.')
             worker = Path(__file__).with_name('worker.py')
             bootstrap = ('import runpy,sys; from pathlib import Path; packages=sys.argv.pop(1); '
-                         'worker=sys.argv.pop(1); sys.path[:0]=[packages,str(Path(worker).parent)]; '
+                         'reference=sys.argv.pop(1); worker=sys.argv.pop(1); '
+                         'sys.path[:0]=[packages,*([reference] if reference else []),str(Path(worker).parent)]; '
                          'sys.argv[0]=worker; runpy.run_path(worker,run_name="__main__")')
             return [self.common_runtime.python_executable, '-I', '-B', '-X', 'utf8', '-u', '-c', bootstrap,
-                    str(packages), str(worker), str(request_file)]
+                    str(packages), str(reference_packages or ''), str(worker), str(request_file)]
         return [str(self.runtime_root / '.venv/Scripts/python.exe'), '-u', str(Path(__file__).with_name('worker.py')), str(request_file)]
 
     def _environment(self, workspace):

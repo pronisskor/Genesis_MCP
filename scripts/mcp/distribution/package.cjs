@@ -23,9 +23,9 @@ async function pack({version=productVersion,directory=path.join(ROOT,'build/mcp-
  await tools.require('esbuild').build({entryPoints:[path.join(ROOT,'desktop/minigene-support.ts')],outfile:path.join(resources,'mcp/service/preparation.mjs'),platform:'node',format:'esm',target:'node22',bundle:true,logLevel:'silent'});
  closure(ROOT,['@modelcontextprotocol/server','zod'],resources);
  const setup=path.join(resources,'setup');fs.mkdirSync(setup);copy(path.join(ROOT,'scripts/mcp/distribution'),setup,file=>/\.(?:mjs|json|ps1)$/.test(file)||fs.statSync(file).isDirectory());
- fs.writeFileSync(path.join(setup,'setup-provider.mjs'),"export {dispatch,busy,stopInstallation} from './installer.mjs';export {onStart,update,restoreInstalledComponents} from './updater.mjs';\n");
+ fs.writeFileSync(path.join(setup,'setup-provider.mjs'),"export {dispatch,busy,stopInstallation} from './installer.mjs';export {onStart,update,restoreInstalledComponents,cleanupCompletedUpdates} from './updater.mjs';\n");
  const provider=await import(pathToFileURL(path.join(setup,'setup-provider.mjs')).href);
- for(const method of ['dispatch','busy','stopInstallation','onStart','update','restoreInstalledComponents'])assert.equal(typeof provider[method],'function');
+ for(const method of ['dispatch','busy','stopInstallation','onStart','update','restoreInstalledComponents','cleanupCompletedUpdates'])assert.equal(typeof provider[method],'function');
  fs.writeFileSync(path.join(resources,'update-release.json'),JSON.stringify({...build,track:'mcp',releaseTrack:'minimax-h3-16gb',automatic_updates:true,...(validationFeed?{validation_only:true,validation_feed:validationFeed}:{})}));
  fs.writeFileSync(path.join(app,'startup.json'),JSON.stringify({schema_version:1}));
  // No old Python, Torch, model weights, private connections, or preserved SDK UI.

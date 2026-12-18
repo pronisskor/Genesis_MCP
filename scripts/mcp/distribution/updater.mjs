@@ -1,37 +1,129 @@
-import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
+import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {setTimeout as pause} from 'node:timers/promises';
 import {read,json,digest,owned,unlinked,download,powershell,run} from './io.mjs';
-const repository='pronisskor/Genesis_MCP',checks=new Map();
+const repository='pronisskor/Genesis_MCP',productId='com.genesis.mcp',checks=new Map();
+const supportArchive='backend/genesis/runtime/resources/minigene-h3-support.zip',voiceConfig='voxcpm2-runtime.json';
+// Inspect the physical archive file. Electron's virtual filesystem opens and
+// holds a Windows handle if it treats a backup app.asar as an archive.
+const physicalFs=process.versions.electron?createRequire(import.meta.url)('original-fs').promises:fs.promises;
 const root=ctx=>owned(ctx.paths.dataRoot,'updates');
 function release(ctx){return read(path.join(ctx.configuration.resourcesRoot||ctx.paths.installationRoot,'update-release.json'),{version:'0.1.0',repository});}
-export async function restoreInstalledComponents(ctx){
+function appliedUpdate(ctx){
  const {resourcesRoot,packaged}=ctx.configuration;
- if(!packaged||!resourcesRoot)return;
+ if(!packaged||!resourcesRoot)return null;
  const {installationRoot,dataRoot,id}=ctx.paths;
- const transaction=read(owned(root(ctx),'transaction.json'),null);
+ if(path.basename(installationRoot).toLowerCase()!=='app'||path.relative(owned(installationRoot,'resources'),resourcesRoot))return null;
  const installed=release(ctx);
- if(transaction?.schema!==1||transaction.state!=='applied'||!/^[a-f0-9]{32}$/.test(transaction.id)||transaction.installation_id!==id||transaction.release?.version!==installed.version||transaction.release.repository!==repository)return;
- const previous=owned(path.dirname(installationRoot),'.gm-old-'+transaction.id.slice(0,8)+'/resources');
+ const transaction=read(owned(root(ctx),'transaction.json'),null);
+ if(installed.repository!==repository||installed.product!==productId||!/^\d+\.\d+\.\d+$/.test(installed.version)||transaction?.schema!==1||transaction.state!=='applied'||
+    !/^[a-f0-9]{32}$/.test(transaction.id)||transaction.installation_id!==id||
+    typeof transaction.target!=='string'||path.relative(installationRoot,transaction.target)||
+    typeof transaction.data_root!=='string'||path.relative(dataRoot,transaction.data_root)||
+    transaction.release?.version!==installed.version||transaction.release.repository!==repository||transaction.release.product!==productId)return null;
+ return transaction;
+}
+export async function restoreInstalledComponents(ctx){
+ const transaction=appliedUpdate(ctx);
+ if(!transaction)return null;
+ const {resourcesRoot}=ctx.configuration,{installationRoot,dataRoot}=ctx.paths;
+ const backup=owned(path.dirname(installationRoot),'.gm-old-'+transaction.id.slice(0,8));
+ if(!fs.existsSync(backup))return transaction.id;
+ const previous=owned(backup,'resources');
  const previousRelease=read(owned(previous,'update-release.json'),null);
- if(previousRelease?.repository!==repository||!newer(installed.version,previousRelease.version))return;
+ if(previousRelease?.repository!==repository||!newer(transaction.release.version,previousRelease.version))return null;
 
  // An older updater swaps the whole app directory. Carry forward only the
  // optional files installed inside it, using the new program's pinned manifest.
- const archive='backend/genesis/runtime/resources/minigene-h3-support.zip';
- const source=owned(previous,archive),target=owned(resourcesRoot,archive);
+ const source=owned(previous,supportArchive),target=owned(resourcesRoot,supportArchive);
+ let archiveReady=true;
  if(!fs.existsSync(target)&&fs.existsSync(source)){
   const metadata=read(owned(resourcesRoot,'backend/genesis/runtime/resources/minigene-support.json'),null);
-  if(metadata?.schema_version===2&&metadata.archive===archive&&fs.statSync(source).size===metadata.bytes){
+  archiveReady=false;
+  if(metadata?.schema_version===2&&metadata.archive===supportArchive&&fs.statSync(source).size===metadata.bytes){
    const temporary=target+'.'+crypto.randomUUID()+'.tmp';
    try{
     await fs.promises.copyFile(source,temporary,fs.constants.COPYFILE_EXCL);
-    if(await digest(temporary)===metadata.sha256)await fs.promises.rename(temporary,target);
+    if(await digest(temporary)===metadata.sha256){await fs.promises.rename(temporary,target);archiveReady=true;}
    }finally{await fs.promises.rm(temporary,{force:true});}
   }
  }
- const voice='voxcpm2-runtime.json',targetVoice=owned(resourcesRoot,voice);
+ const targetVoice=owned(resourcesRoot,voiceConfig);
  if(!fs.existsSync(targetVoice)){
-  const previousVoice=read(owned(previous,voice),null),voiceRoot=owned(dataRoot,'tts');
+  const previousVoice=read(owned(previous,voiceConfig),null),voiceRoot=owned(dataRoot,'tts');
+  if(previousVoice&&previousVoice.root!==voiceRoot)return null;
   if(previousVoice?.root===voiceRoot)json(targetVoice,{root:voiceRoot});
+ }
+ return archiveReady?transaction.id:null;
+}
+
+function helperRunning(ctx,transactionId){
+ const ready=read(owned(root(ctx),'helpers/'+transactionId+'.ready.json'),null);
+ if(ready?.transaction_id!==transactionId||!Number.isSafeInteger(ready.helper_pid)||ready.helper_pid<=0)return false;
+ try{process.kill(ready.helper_pid,0);return true;}catch(error){return error.code!=='ESRCH';}
+}
+
+async function verifyPlainUpdateTree(directory){
+ if(path.relative(directory,await physicalFs.realpath(directory)))throw Error('LINKED_UPDATE_RESIDUE');
+ for(const entry of await physicalFs.readdir(directory,{withFileTypes:true})){
+  if(entry.isDirectory())await verifyPlainUpdateTree(path.join(directory,entry.name));
+  else if(!entry.isFile())throw Error('LINKED_UPDATE_RESIDUE');
+ }
+}
+
+async function removeUpdateBackup(backup){
+ await verifyPlainUpdateTree(backup);
+ // Keep the ownership record readable if an open file prevents cleanup.
+ const resources=owned(backup,'resources');
+ for(const name of await physicalFs.readdir(backup)){
+  if(name!=='resources')await physicalFs.rm(path.join(backup,name),{recursive:true,force:true,maxRetries:2,retryDelay:100});
+ }
+ for(const name of await physicalFs.readdir(resources)){
+  if(name!=='update-release.json')await physicalFs.rm(path.join(resources,name),{recursive:true,force:true,maxRetries:2,retryDelay:100});
+ }
+ await physicalFs.unlink(owned(resources,'update-release.json'));
+ await physicalFs.rmdir(resources);
+ await physicalFs.rmdir(backup);
+}
+
+export async function cleanupCompletedUpdates(ctx,transactionId,canContinue){
+ const transaction=appliedUpdate(ctx);
+ if(!transactionId||transaction?.id!==transactionId)return;
+ const {installationRoot,dataRoot}=ctx.paths,product=path.dirname(installationRoot),version=transaction.release.version;
+ const maintenance=owned(dataRoot,'service/maintenance.json');
+ const safeToClean=()=>canContinue()&&!fs.existsSync(maintenance)&&appliedUpdate(ctx)?.id===transactionId;
+ // The previous helper can still write its final state after launching the GUI.
+ for(let attempt=0;attempt<20&&safeToClean()&&helperRunning(ctx,transactionId);attempt++)await pause(250);
+ if(!safeToClean()||helperRunning(ctx,transactionId))return;
+
+ for(const entry of await fs.promises.readdir(product,{withFileTypes:true})){
+  if(!safeToClean())return;
+  const match=/^\.gm-update-([a-f0-9]{8})$/.exec(entry.name);
+  if(!entry.isDirectory()||!match)continue;
+  try{
+   const stage=owned(product,entry.name),backup=owned(product,'.gm-old-'+match[1]);
+   const entries=await fs.promises.readdir(stage);
+   if(entries.length!==1||entries[0]!=='PROGRAM.json')continue;
+   const manifestFile=owned(stage,'PROGRAM.json');
+   if(!(await fs.promises.lstat(manifestFile)).isFile())continue;
+   const manifest=read(manifestFile,null);
+   if(manifest?.schema_version!==1||manifest.product!==productId||manifest.repository!==repository||
+      (manifest.version!==version&&!newer(version,manifest.version))||
+      (match[1]===transactionId.slice(0,8)&&manifest.version!==version))continue;
+   if(fs.existsSync(backup)){
+    const resources=owned(backup,'resources');
+    const previous=read(owned(resources,'update-release.json'),null);
+    if(previous?.product!==productId||previous.repository!==repository||!newer(manifest.version,previous.version)||!safeToClean())continue;
+    const onlyCopy=[supportArchive,voiceConfig].some(name=>fs.existsSync(owned(resources,name))&&!fs.existsSync(owned(ctx.configuration.resourcesRoot,name)));
+    if(onlyCopy)continue;
+    await removeUpdateBackup(backup);
+   }
+   // Keep the stage manifest until the backup has been removed, so a locked
+   // backup can be identified and retried on the next startup.
+   if(!safeToClean())return;
+   await fs.promises.unlink(manifestFile);
+   await fs.promises.rmdir(stage);
+  }catch{ /* An unverified or locked folder is left for a later launch. */ }
  }
 }
 export function updateStatus(ctx){const installed=release(ctx),record=read(owned(root(ctx),'status.json'),{}),pending=read(owned(root(ctx),'pending.json'),null);return{currentVersion:installed.version,state:checks.has(ctx.paths.dataRoot)?'checking':pending?'downloaded':record.state||'not_checked',availableVersion:pending?.version||null,canCheck:true,repository,automatic:true,detail:record.detail||null};}
