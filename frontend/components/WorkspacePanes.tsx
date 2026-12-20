@@ -4,6 +4,33 @@ import { PaneSplitter } from './PaneSplitter'
 
 const PaneContext=createContext({share:43,setShare:(_n:number)=>{}})
 function saved(name:string,fallback:number,min:number,max:number){try{const n=Number(localStorage.getItem(name));return Number.isFinite(n)&&n>=min&&n<=max?n:fallback}catch{return fallback}}
+const sidebarKey='genesis-sidebar-width'
+const minSidebarWidth=135,maxSidebarWidth=400
+
+export function SidebarPane({children}:{children:ReactNode}){
+  const sidebar=useRef<HTMLElement>(null)
+  const [customWidth,setCustomWidth]=useState(()=>saved(sidebarKey,0,minSidebarWidth,maxSidebarWidth))
+  const [width,setWidth]=useState(224)
+
+  useEffect(()=>{
+    const element=sidebar.current
+    if(!element)return
+    const measure=()=>setWidth(Math.round(element.getBoundingClientRect().width))
+    const observer=new ResizeObserver(measure)
+    observer.observe(element)
+    measure()
+    return ()=>observer.disconnect()
+  },[])
+
+  useEffect(()=>{
+    if(customWidth)try{localStorage.setItem(sidebarKey,String(customWidth))}catch{}
+  },[customWidth])
+
+  return <><aside ref={sidebar} className="sidebar" style={customWidth?{width:customWidth}:undefined}>{children}</aside>
+    <PaneSplitter label={t('프로젝트 목록 폭 조절')} value={width} min={minSidebarWidth} max={maxSidebarWidth} unit="pixels"
+      onChange={setCustomWidth} container={()=>sidebar.current?.parentElement??null}/></>
+}
+
 export interface LayoutControl {apply:(value:{composer_share?:number;agent_boundary?:number})=>void}
 export function WorkspacePanes({children,agent,onController,onLayout}:{children:ReactNode;agent:ReactNode;onController?:(value:LayoutControl|null)=>void;onLayout?:(value:{composer_share:number;agent_boundary:number})=>void}){
   const container=useRef<HTMLDivElement>(null)

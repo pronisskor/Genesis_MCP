@@ -28,7 +28,7 @@ function nodeExecutable(configuration){
  if(!process.versions.electron)return process.execPath;
  throw Object.assign(Error('MCP 서비스 실행환경을 준비해 주세요.'),{code:'NEEDS_MCP_NODE'});
 }
-export async function ensureService(configuration,{launch}={}){
+export async function ensureService(configuration,{launch,updateFirst=false}={}){
  assertAvailable(layout(configuration.installationRoot,configuration.dataRoot));
  const existing=await findService(configuration);if(existing)return existing;
  const paths=layout(configuration.installationRoot,configuration.dataRoot);secureDirectory(paths.privateRoot);
@@ -36,6 +36,7 @@ export async function ensureService(configuration,{launch}={}){
  writePrivate(paths.configuration,selected);
  const executable=nodeExecutable(configuration),entry=fileURLToPath(new URL('./run.mjs',import.meta.url));
  const argumentsForNode=configuration.serviceLauncher?.mode==='electron'?[(configuration.packaged?'':configuration.installationRoot),'--service','--config',paths.configuration].filter(Boolean):[entry,'--config',paths.configuration];
+ if(updateFirst)argumentsForNode.push('--update-first');
  const environment={...process.env,GENESIS_MCP_SERVICE:'1'};
  if(configuration.serviceLauncher?.mode==='electron')for(const name of Object.keys(environment))if(name.toUpperCase()==='ELECTRON_RUN_AS_NODE')delete environment[name];
  const child=launch?launch(paths.configuration):spawn(executable,argumentsForNode,{windowsHide:true,detached:true,stdio:'ignore',env:environment});
@@ -48,8 +49,9 @@ export async function ensureService(configuration,{launch}={}){
  }
  throw Error('MCP 서비스 연결 시간이 초과됐습니다.');
 }
-export async function acquireService(configuration,{role='gui',grantId,grantToken,launch,heartbeatMilliseconds=15000}={}){
- const found=await ensureService(configuration,{launch}),lease=await control(found.info,'session',{role,...(grantId?{grant_id:grantId,grant_token:grantToken}:{})});
+export async function acquireService(configuration,{role='gui',grantId,grantToken,launch,heartbeatMilliseconds=15000,updateFirst=false}={}){
+ const forUpdate=role==='gui'&&updateFirst;
+ const found=await ensureService(configuration,{launch,updateFirst:forUpdate}),lease=await control(found.info,'session',{role,...(forUpdate?{update_only:true}:{}),...(grantId?{grant_id:grantId,grant_token:grantToken}:{})});
  const heartbeat=setInterval(()=>{void control(found.info,'heartbeat',{id:lease.id}).catch(()=>{});},heartbeatMilliseconds);heartbeat.unref?.();
  let released=false;
  const endHeartbeat=()=>{released=true;clearInterval(heartbeat);};

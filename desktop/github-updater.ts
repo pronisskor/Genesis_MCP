@@ -18,7 +18,7 @@ async function performRequest(action:UpdateAction){
  if(updatesClosing)throw Error('UPDATE_WINDOW_CLOSED')
  const paths=mcpPaths(),root=paths.packaged?paths.resourcesRoot!:paths.installationRoot
  const client=await import(pathToFileURL(path.join(root,'mcp/service/client.mjs')).href) as {acquireService:(configuration:object,options:object)=>Promise<{baseUrl:string;token:string;release:()=>Promise<void>}>}
- const lease=await client.acquireService(paths,{role:'gui'})
+ const lease=await client.acquireService(paths,{role:'gui',updateFirst:action==='apply'})
  if(updatesClosing){await lease.release();throw Error('UPDATE_WINDOW_CLOSED')}
  const controller=new AbortController();updateLeases.add(lease);updateRequests.add(controller)
  try{const response=await fetch(lease.baseUrl+'/_gui/mcp/update',{method:'POST',headers:{'Content-Type':'application/json','X-Genesis-Token':lease.token},body:JSON.stringify({action}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(action==='check'?900000:120000)])});const value=await response.json();if(!response.ok)throw Error(value.error?.code||'UPDATE_FAILED');return value}

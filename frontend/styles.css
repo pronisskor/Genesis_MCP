@@ -98,6 +98,16 @@ html[data-theme=dark] .upscale-fps-input{border-color:#39435b}html[data-theme=da
 [data-theme="dark"] .app-settings-tabs{background:#1a1e29}[data-theme="dark"] .app-settings-header,[data-theme="dark"] .app-settings-tabs,[data-theme="dark"] .preference-section{border-color:#363e52}
 [data-theme="dark"] .agent-settings-embedded .modal-footer{background:#1d212c;border-color:#363e52}
 @media(max-width:1150px){.app-settings-modal{max-height:calc(100vh - 28px)}.app-settings-header{padding:18px 22px}.app-settings-tabs{width:138px}.app-settings-content{padding:16px 22px}.app-settings-content .theme-options button{font-size:11px}}
+.app-shell>.pane-splitter>span{inset:50% auto auto 2px;width:5px;height:48px;transform:translateY(-50%);border-radius:4px;background:#8997b4}
+html[data-theme=dark] .app-shell>.pane-splitter>span{background:#8997b4}
+.app-shell>.pane-splitter:is(:hover,:focus-visible)>span,
+html[data-theme=dark] .app-shell>.pane-splitter:is(:hover,:focus-visible)>span{background:#a1b5e3}
+.queue-copy-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:14px}
+.queue-copy-form label{display:grid;gap:6px;font-size:12px}
+.queue-copy-form label:first-child{flex:1 1 190px;min-width:0}
+.queue-copy-form select{width:100%;max-width:100%}
+.queue-modal .queue-main-footer{flex-wrap:wrap}
+.queue-copy-result{margin:12px 0 0}
 /* Cut editing uses the same workspace splitters and shared job toolbar. */
 .cut-composer select,.cut-script-input textarea{width:100%}
 .cut-import{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:1px dashed #969db5;background:transparent;color:inherit;border-radius:9px;padding:15px;margin:12px 0 22px}

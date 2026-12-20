@@ -1,5 +1,13 @@
 /** Display text only. User prompts, names, file paths and provider output stay verbatim. */
 export const uiStrings: Record<string, string> = {
+  '프로젝트 목록 폭 조절':'Resize project sidebar',
+  '다른 프로젝트에 복사':'Copy to another project',
+  '복사할 프로젝트':'Destination project',
+  '프로젝트를 선택하세요':'Select a project',
+  '다른 프로젝트를 먼저 만들어 주세요.':'Create another project first.',
+  '비디오 생성대기 항목만 복사할 수 있습니다.':'Only pending video items can be copied.',
+  '복사 위치':'Copy position', '목록 맨 앞':'At the start of the list', '목록 맨 뒤':'At the end of the list',
+  '복사 중…':'Copying…', '‘{project}’에 {count}개를 복사했습니다.':'Copied {count} items to “{project}”.',
   '전체 선택':'Select all', '선택 해제':'Clear selection', '선택 사진 삭제':'Delete selected photos',
   '총 {count}장 선택':'{count} photos selected', ' · 입력 최대 {0}장':' · Add up to {0}',
   '전체 선택은 현재 폴더와 검색 결과의 모든 사진에 적용됩니다.':'Select all includes every photo in the current folder and search results.',

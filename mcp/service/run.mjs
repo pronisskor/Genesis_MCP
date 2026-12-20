@@ -7,7 +7,7 @@ if(!file)throw Error('MCP 서비스 설정이 필요합니다.');
 const configuration=JSON.parse(fs.readFileSync(unlinked(path.resolve(file)),'utf8'));
 const expected=layout(configuration.installationRoot,configuration.dataRoot);
 if(path.resolve(file)!==expected.configuration)throw Error('MCP 서비스 설정 경계를 확인하세요.');
-const broker=new ServiceBroker(configuration);
+const broker=new ServiceBroker(configuration,{updateFirst:process.argv.includes('--update-first')});
 broker.onClose=()=>{
  if(globalThis.__genesisMcpElectronExit)globalThis.__genesisMcpElectronExit(0);
  else process.exit(0);

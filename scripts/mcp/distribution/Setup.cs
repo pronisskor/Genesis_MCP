@@ -18,6 +18,24 @@ class GenesisMcpSetup {
   }
   return directory;
  }
+ static void Launch(string directory) {
+  Process.Start(new ProcessStartInfo(Path.Combine(directory,"app","Genesis.exe")){WorkingDirectory=directory,UseShellExecute=true});
+ }
+ static void ApplyUpgrade(string destination,string stage,string archive,string sha256,Version version) {
+  var shell=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe");
+  var script=Path.Combine(stage,"app","resources","setup","setup-upgrade.ps1");
+  var arguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+script+
+   "\" -InstallRoot \""+destination+"\" -Archive \""+archive+"\" -ArchiveSHA256 "+sha256+" -Version "+version;
+  using(var worker=Process.Start(new ProcessStartInfo(shell,arguments){WorkingDirectory=stage,UseShellExecute=false,CreateNoWindow=true})){
+   worker.WaitForExit();
+   if(worker.ExitCode==0)return;
+  }
+  var errorFile=Path.Combine(stage,"upgrade-error.txt");
+  var code=File.Exists(errorFile)?File.ReadAllText(errorFile).Trim():"";
+  if(code=="INSTALL_APP_RUNNING")throw new Exception("Genesis와 연결된 MCP 프로그램을 종료한 뒤 설치를 다시 실행하세요.");
+  if(code=="INSTALL_UPDATE_PENDING")throw new Exception("이전 업데이트 작업을 마칠 때까지 기다린 뒤 다시 설치하세요.");
+  throw new Exception("업데이트를 적용하지 못했습니다. 기존 설치 상태를 확인하세요.");
+ }
  static string ChooseInstallPath(string initial) {
   Application.EnableVisualStyles();
   using(var form=new Form{Text="Genesis MCP 설치",ClientSize=new Size(590,237),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,StartPosition=FormStartPosition.CenterScreen,AutoScaleMode=AutoScaleMode.Font}){
@@ -41,15 +59,24 @@ class GenesisMcpSetup {
   try{for(int i=0;i<args.Length;i++){if(args[i]=="--quiet")quiet=true;else if(args[i]=="--extract-only")extractOnly=true;else if(args[i]=="--install-root"&&i+1<args.Length)destination=Path.GetFullPath(args[++i]);else throw new Exception("설치 옵션을 확인하세요.");}
    if(!quiet&&!extractOnly){destination=ChooseInstallPath(destination);if(destination==null)return 0;}
    destination=InstallPath(destination);var serializer=new JavaScriptSerializer{MaxJsonLength=16*1024*1024};
-   if(File.Exists(Path.Combine(destination,"app","resources","update-release.json"))){if(!extractOnly)Process.Start(new ProcessStartInfo(Path.Combine(destination,"app","Genesis.exe")){WorkingDirectory=destination,UseShellExecute=true});return 0;}
+   var installedIdentity=Path.Combine(destination,"app","resources","update-release.json");
+   var installed=File.Exists(installedIdentity)?serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(installedIdentity)):null;
    var parent=Path.GetDirectoryName(destination);Directory.CreateDirectory(parent);Unlinked(parent);stage=Path.Combine(parent,".genesis-mcp-install-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(stage);
    var package=Path.Combine(stage,"payload.zip");using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("program.zip"))using(var output=File.Create(package))input.CopyTo(output);
    string expected;using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("program.sha256"))using(var reader=new StreamReader(input))expected=reader.ReadToEnd().Trim();if(Hash(package)!=expected)throw new Exception("설치 파일 검증에 실패했습니다.");
    long expanded=0;var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);using(var archive=ZipFile.OpenRead(package)){if(archive.Entries.Count>30000)throw new Exception("설치 파일 수 제한 초과");foreach(var entry in archive.Entries){var name=entry.FullName;if(name.EndsWith("/"))continue;if(name.Length>220||name.IndexOfAny(new[]{'\\',':','\0','<','>','\"','|','?','*'})>=0||name.StartsWith("/")||!seen.Add(name)||((entry.ExternalAttributes>>16)&61440)==40960)throw new Exception("잘못된 설치 파일 경로입니다.");foreach(var part in name.Split('/'))if(part==""||part=="."||part==".."||part.EndsWith(" ")||part.EndsWith(".")||System.Text.RegularExpressions.Regex.IsMatch(part,@"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase))throw new Exception("설치 경로 제한");expanded+=entry.Length;if(expanded>2147483648)throw new Exception("설치 크기 제한 초과");var file=Path.GetFullPath(Path.Combine(stage,name));if(!file.StartsWith(stage+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("설치 경로 이탈");Directory.CreateDirectory(Path.GetDirectoryName(file));using(var input=entry.Open())using(var output=new FileStream(file,FileMode.CreateNew))input.CopyTo(output);}}
-   var manifest=serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(stage,"PROGRAM.json")));if((string)manifest["product"]!="com.genesis.mcp")throw new Exception("설치 제품 정보 불일치");var files=(Dictionary<string,object>)manifest["files"];if(seen.Count!=files.Count+1)throw new Exception("설치 파일 목록 불일치");foreach(var item in files)if(Hash(Path.Combine(stage,item.Key))!=(string)item.Value)throw new Exception("설치 파일 해시 불일치");File.Delete(package);
+   var manifest=serializer.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(stage,"PROGRAM.json")));if((string)manifest["product"]!="com.genesis.mcp")throw new Exception("설치 제품 정보 불일치");var files=(Dictionary<string,object>)manifest["files"];if(seen.Count!=files.Count+1)throw new Exception("설치 파일 목록 불일치");foreach(var item in files)if(Hash(Path.Combine(stage,item.Key))!=(string)item.Value)throw new Exception("설치 파일 해시 불일치");
+   if(installed!=null){
+    var installedVersion=new Version((string)installed["version"]);
+    var incomingVersion=new Version((string)manifest["version"]);
+    if(incomingVersion>installedVersion)ApplyUpgrade(destination,stage,package,expected,incomingVersion);
+    if(!extractOnly)Launch(destination);
+    return 0;
+   }
+   File.Delete(package);
    File.WriteAllText(Path.Combine(stage,"mcp-installation.json"),"{\"schema_version\":1,\"data_root\":\"data\"}");
    Unlinked(destination);if(Directory.Exists(destination))Directory.Delete(destination,false);Directory.Move(stage,destination);stage=null;
-   if(!extractOnly)Process.Start(new ProcessStartInfo(Path.Combine(destination,"app","Genesis.exe")){WorkingDirectory=destination,UseShellExecute=true});return 0;
+   if(!extractOnly)Launch(destination);return 0;
   }catch(Exception error){if(!quiet)MessageBox.Show(error.Message,"Genesis MCP 설치");else Console.Error.WriteLine(error.GetType().Name+": "+error.Message);return 1;}finally{if(stage!=null&&Directory.Exists(stage)){Unlinked(stage);var parent=Path.GetDirectoryName(destination);if(Path.GetFullPath(stage).StartsWith(Path.GetFullPath(parent)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(stage).StartsWith(".genesis-mcp-install-"))Directory.Delete(stage,true);}}
  }
 }
