@@ -27,7 +27,9 @@ class H3Service:
     def generate(self, request, emit, cancelled):
         from genesis.contracts.requests import GeneratedArtifact
         from genesis.resolution import resolve_resolution, source_size
+        from genesis.storage.projects import ProjectStore
         from genesis.video.minimax_continuation import H3ContinuationInput
+        from genesis.video.minimax_h3.reference_sizing import prepare_reference, reference_boxes, reference_role
         from ltx_py_engine.contracts.engine_adapter_types import EngineCancelled
         graph_module = _load(self.root, "graph")
         server_module = _load(self.root, "owned_server")
@@ -55,6 +57,16 @@ class H3Service:
                 raise ValueError("H3 R2V 16GB는 LCM과 24fps를 사용합니다.")
             resolution = resolve_resolution(request.resolution, source_size(refs[0]),
                 upscale_factor=request.upscale_factor, minimum_dimension=32)
+            continuing = isinstance(request, H3ContinuationInput)
+            projects = ProjectStore(self.workspace.parent.parent)
+            details, input_metadata = [], {}
+            if not continuing:
+                sizes = reference_boxes(resolution, request)
+                try:
+                    input_metadata = projects.get(request.project_id).input_metadata
+                except FileNotFoundError:
+                    # Standalone workflow runs may supply files without a project manifest.
+                    pass
             copied_refs = []
             (run_dir / "input").mkdir()
             for index, reference in enumerate(refs, 1):
@@ -63,15 +75,17 @@ class H3Service:
                 if not source.is_file():
                     raise ValueError("H3 참조 사진 파일이 없습니다.")
                 copied = run_dir / "input" / (f"reference-{index:02d}" + source.suffix.lower())
-                shutil.copy2(source, copied)
+                if continuing:
+                    shutil.copy2(source, copied)
+                else:
+                    role = reference_role(input_metadata.get(reference, {}), source.name)
+                    copied, detail = prepare_reference(source, copied, role, sizes)
+                    details.append(detail)
                 copied_refs.append(copied)
-            continuing = isinstance(request, H3ContinuationInput)
             audio_references = []
             if audio_ids := getattr(request, 'h3_audio_reference_ids', ()):
-                from genesis.storage.projects import ProjectStore
                 from genesis.video.h3_reference_audio import resolve_audio
 
-                projects = ProjectStore(self.workspace.parent.parent)
                 for index, source in enumerate(resolve_audio(projects, request.project_id, audio_ids), 1):
                     check_cancel()
                     copied = run_dir / 'input' / f'reference-audio-{index:02d}.wav'
@@ -90,6 +104,8 @@ class H3Service:
                 filename_prefix="Genesis_H3_" + run_id, continuation=continuing,
                 audio_reference=audio_reference, audio_references=audio_references)
             metadata["resolution"] = resolution.model_dump()
+            if details:
+                metadata["h3_reference_sizes"] = details
             metadata["comfy_prompt_id"] = prompt_id
             metadata["runtime"] = _load(self.root, "runtime_identity").runtime_metadata(self.root, self.runtime)
             (run_dir / "graph.json").write_text(json.dumps(graph, indent=2, ensure_ascii=False), encoding="utf-8")

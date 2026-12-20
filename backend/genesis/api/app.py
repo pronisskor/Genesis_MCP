@@ -295,6 +295,8 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
     for router in (jobs_router, projects_router, settings_router, queue_router):
         app.include_router(router)
     if release_track == 'minimax-h3-16gb':
+        from genesis.api.routes_h3_reference_roles import router as h3_reference_roles_router
+        app.include_router(h3_reference_roles_router)
         from genesis.api.routes_h3_audio import router as h3_audio_router
         app.include_router(h3_audio_router)
         from genesis.api.routes_h3_remake import router as h3_remake_router

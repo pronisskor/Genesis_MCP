@@ -2,12 +2,19 @@
 import math
 from pathlib import Path
 from PIL import Image, ImageOps
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from genesis.contracts.requests import ResolutionRequest
 from ltx_py_engine.generation.ltx_common.gguf_job import owner_aligned_dimensions
 
 PRESETS = {"540p":(1024,576), "720p":(1280,704), "1080p":(1920,1088)}
 PREFERRED = (512,720,768,1024,1088,1536,1920)
+
+
+class H3ReferenceAutomaticSizes(BaseModel):
+    general: int
+    character: int
+    background: int
+    prop: int
 
 
 class ResolutionPlan(BaseModel):
@@ -24,6 +31,7 @@ class ResolutionPlan(BaseModel):
     image_basis_fallback: bool = False
     source_width: int | None = None
     source_height: int | None = None
+    h3_reference_auto: H3ReferenceAutomaticSizes | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class H3ContinuationResolution(ResolutionRequest):

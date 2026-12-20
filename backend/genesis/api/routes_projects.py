@@ -4,8 +4,10 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from genesis.contracts.projects import ProjectRecord, ResultRecord
+from genesis.contracts.requests import H3ReferenceTag
 from genesis.automation.service import OperationBusyError
 from genesis.storage import references
+from genesis.video.minimax_h3.reference_sizing import tagged_name
 
 router = APIRouter()
 
@@ -26,6 +28,7 @@ class ProjectName(BaseModel):
 class InputFiles(BaseModel):
     model_config = ConfigDict(extra='forbid')
     paths: list[str] = Field(min_length=1, max_length=500)
+    h3_reference_tag: H3ReferenceTag | None = None
 
 
 class FolderName(BaseModel):
@@ -86,8 +89,10 @@ def import_inputs(request: Request, project_id: str, body: InputFiles):
     if any(source.suffix.lower() not in {'.png', '.jpg', '.jpeg', '.webp'} for source in sources):
         raise HTTPException(400, 'PNG, JPG, JPEG, WebP 사진을 선택해 주세요.')
     store = request.app.state.projects
+    tag = body.h3_reference_tag
+    display_name = (lambda name: tagged_name(name, tag)) if tag else None
     with store.lock:
-        return {'paths': store.import_inputs(project_id, sources), 'project': store.get(project_id)}
+        return {'paths': store.import_inputs(project_id, sources, display_name=display_name), 'project': store.get(project_id)}
 
 
 @router.get('/projects/{project_id}/references')

@@ -106,8 +106,9 @@ export function registerFiles(window: BrowserWindow, connection: Connection) {
     if (!response.ok) throw new Error(typeof saved.detail === 'string' ? saved.detail : '사진을 가져오지 못했습니다.')
     return saved.path
   })
-  ipcMain.handle('genesis:import-images', async (event, projectId: string, paths?: string[]) => {
+  ipcMain.handle('genesis:import-images', async (event, projectId: string, paths?: string[], referenceTag?: string) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('앱에서 사진을 추가해 주세요.')
+    if (referenceTag!==undefined&&!['CHAR','BG','PROP'].includes(referenceTag)) throw new Error('레퍼런스 사진 표식을 확인하세요.')
     const id = safe(projectId)
     if (paths === undefined) {
       const choice = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: '사진', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] })
@@ -116,7 +117,7 @@ export function registerFiles(window: BrowserWindow, connection: Connection) {
     }
     if (!Array.isArray(paths) || !paths.length || paths.length > 500 || paths.some(path => typeof path !== 'string' || !/\.(png|jpe?g|webp)$/i.test(path))) throw new Error('PNG, JPG, JPEG, WebP 사진을 1~500장 선택해 주세요.')
     const response = await fetch(`${connection.baseUrl}/projects/${id}/inputs/batch`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ paths })
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ paths, h3_reference_tag: referenceTag })
     })
     const saved = await response.json()
     if (!response.ok) throw new Error(typeof saved.detail === 'string' ? saved.detail : '사진을 가져오지 못했습니다.')

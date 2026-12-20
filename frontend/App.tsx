@@ -10,7 +10,7 @@ import { Home as HomeIcon, Settings as SettingsIcon, Plus, Image as ImageIcon, F
 import { api, connect, markProjectDeleted, defaultVideo, defaultImage, type ProjectRecord, type Health, type VideoRequest, type ImageRequest, type QueueItem, type Theme, type UpscaleRequest, type MediaInfo } from './lib/client'
 import { loadPreferences, savePreferences, applyPreferences, watchSystemTheme } from './lib/preferences'
 import { useLanguage } from './lib/i18n'
-import type { AppPreferences, ResultRecord } from './lib/client'
+import type { AppPreferences, H3ReferenceTag, ResultRecord } from './lib/client'
 import { useJob } from './hooks/useJob'
 import { useQueue } from './hooks/useQueue'
 import { useResources } from './hooks/useResources'
@@ -259,12 +259,12 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
       setProject(current=>current?.id===id?fresh:current);return path
     }finally{importing.current=false;setImportBusy(false)}
   }
-  async function importImages(files?:File[]){
+  async function importImages(files?:File[],referenceTag?:H3ReferenceTag){
     if(!project||!window.genesis)return []
     if(active||importing.current)throw new UiError("현재 작업이 끝난 뒤 사진을 넣어주세요.")
     const id=project.id;importing.current=true;setImportBusy(true)
     try{
-      const saved=await window.genesis.importImages(id,files)
+      const saved=await window.genesis.importImages(id,files,referenceTag)
       if(!saved)return []
       if(saved.project.id!==id||saved.paths.some(path=>!saved.project.inputs.includes(path)))throw new UiError('사진을 확인할 수 없습니다.')
       if(currentProjectId.current!==id)return []

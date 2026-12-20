@@ -4,12 +4,14 @@ import {UiError} from './i18n'
 import {beginRequest,recordRequestFailure,recordRequestSuccess,clearProjectRequestIssues,requestOperation,type RequestDiagnostic} from './request-status'
 import type { CutRequest, CutSource, CutScript } from './cut-edit'
 
-type OptionalH3Fields = 'h3_first_pass_steps'|'h3_refine_steps'|'h3_randomize_seed'|'h3_audio_reference_ids'
+type OptionalH3Fields = 'h3_first_pass_steps'|'h3_refine_steps'|'h3_randomize_seed'|'h3_audio_reference_ids'|'h3_reference_size_overrides'
 export type VideoRequest = Omit<Required<components['schemas']['VideoRequest']>, OptionalH3Fields> & Pick<components['schemas']['VideoRequest'], OptionalH3Fields> & { resolution: ResolutionRequest }
 export type VideoContinuationRequest = Required<components['schemas']['VideoContinuationRequest']>
 export type ImageRequest = Required<components['schemas']['ImageRequest']>
 export type UpscaleRequest = Required<components['schemas']['UpscaleRequest']>
 export type MediaInfo = components['schemas']['MediaInfo']
+export type H3ReferenceTag = 'CHAR'|'BG'|'PROP'
+export type ImportPhotos = (files?:File[], referenceTag?:H3ReferenceTag)=>Promise<string[]>
 export type ResolutionRequest = Required<components['schemas']['ResolutionRequest']>
 export type ResolutionPlan = components['schemas']['ResolutionPlan']
 export type ProjectRecord = Omit<Required<components['schemas']['ProjectRecord']>, 'requests'> & { requests: Partial<{ video: VideoRequest; image: ImageRequest; upscale: UpscaleRequest; cut: CutRequest; model_drafts:Partial<Record<'video'|'image',Record<string,Record<string,unknown>>>> }> }
@@ -59,7 +61,7 @@ export interface Bridge {
   copyPrompt(text: string): Promise<void>
   showResultPrompt?(projectId:string,resultId:string,language:'ko'|'en',theme:Theme):Promise<void>
   importImage(projectId: string, file?: File|string): Promise<string | null>
-  importImages(projectId: string, files?: File[]|string[]): Promise<{paths:string[];project:ProjectRecord}|null>
+  importImages(projectId: string, files?: File[]|string[], referenceTag?:H3ReferenceTag): Promise<{paths:string[];project:ProjectRecord}|null>
   importImageFolder(projectId:string,path?:string,recursive?:boolean):Promise<{paths:string[];project:ProjectRecord;source_count:number}|null>
   importUpscaleMedia(projectId: string, file?: File|string): Promise<MediaInfo | null>
   importCutSource(projectId: string, file?: File|string): Promise<CutSource | null>

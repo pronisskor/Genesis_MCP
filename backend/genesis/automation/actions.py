@@ -132,6 +132,7 @@ class AppActions:
                 if defaults.get('model_id') == 'minimax-h3':
                     defaults.pop('h3_randomize_seed', None)
                     defaults.pop('h3_refine_steps', None)
+                    defaults.pop('h3_reference_size_overrides', None)
                     seed = defaults.get('seed')
                     if isinstance(seed, int) and seed < 0:
                         defaults['seed'] = saved.get('seed', 188) if isinstance(saved, dict) else 188
@@ -156,7 +157,7 @@ class AppActions:
                         defaults.update({key: saved[key] for key in ('duration_seconds', 'resolution', 'upscale_factor', 'seed', 'h3_randomize_seed')
                                          if key in saved})
                         if target_id == 'minimax-h3' and caps.get('refine_steps'):
-                            defaults.update({key: saved[key] for key in ('h3_first_pass_steps', 'h3_refine_steps') if key in saved})
+                            defaults.update({key: saved[key] for key in ('h3_first_pass_steps', 'h3_refine_steps', 'h3_reference_size_overrides') if key in saved})
                         if target_id == 'minimax-h3' and 'h3_randomize_seed' not in saved:
                             defaults.pop('h3_randomize_seed', None)
                 duration = caps.get('duration', {})

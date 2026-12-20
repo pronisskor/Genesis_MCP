@@ -51,3 +51,31 @@
 .h3-audio-files li small {
   white-space: nowrap;
 }
+.h3-reference-size-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.h3-reference-size-input input {
+  width: 105px;
+}
+.h3-reference-role label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.h3-reference-role select {
+  flex-shrink: 0;
+}
+.h3-reference-import {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.h3-reference-import-tag {
+  max-width: 150px;
+  font-size: 11px;
+  padding: 5px 8px;
+}

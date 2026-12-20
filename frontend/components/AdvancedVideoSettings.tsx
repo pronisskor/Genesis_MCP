@@ -1,7 +1,7 @@
-import { t } from '../lib/i18n'
-import { useEffect, useState } from 'react'
+import { errorText, t, useUiMessage } from '../lib/i18n'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
-import { type VideoRequest, type ResolutionPlan, type ResolutionRequest } from '../lib/client'
+import { api,type ProjectRecord,type VideoRequest,type ResolutionPlan,type ResolutionRequest } from '../lib/client'
 import {useVideoResolution} from '../lib/use-video-resolution'
 import { formatMP, parseMP, stepMP, MP_STEPS } from '../lib/resolution'
 import { ResolutionPreview } from './ResolutionPreview'
@@ -11,16 +11,36 @@ import { AspectRatioPicker } from './AspectRatioPicker'
 import { ResolutionPicker } from './ResolutionPicker'
 import {VideoUpscaleControl} from './VideoUpscaleControl'
 import {hasPrimaryPhoto,manualPhotoResolution,photoRatio} from '../lib/photo-size-auto'
+import {H3ReferenceSizeSettings,invalidReferencePreset,referenceRolesPath,referenceSizeInputs,sizeOverrides,type RoleByInput} from './H3ReferenceSizeSettings'
 
-export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { value: VideoRequest; plan: ResolutionPlan | null; onApply: (value: VideoRequest) => void; onClose: () => void;caps?:VideoCapabilities }) {
+export function AdvancedVideoSettings({ value, plan, project, onApply, onClose,caps }: { value: VideoRequest; plan: ResolutionPlan | null; project:ProjectRecord; onApply: (value: VideoRequest) => void; onClose: () => void;caps?:VideoCapabilities }) {
   const [draft,setDraft] = useState<VideoRequest>(() => structuredClone(value))
   const [mp,setMP] = useState(formatMP(value.resolution.target_mp ?? plan?.target_mp ?? 0.3))
   const [durationValid,setDurationValid] = useState(true)
   const [upscaleValid,setUpscaleValid] = useState(true)
+  const [referenceInputs,setReferenceInputs]=useState(()=>referenceSizeInputs(value))
+  const [roleChanges,setRoleChanges]=useState<RoleByInput>({})
+  const [saving,setSaving]=useState(false),savingRef=useRef(false)
+  const [applyError,setApplyError]=useUiMessage()
   const {plan:currentPreview,error}=useVideoResolution(draft,caps)
   const valid = parseMP(mp)!==null
   const firstPass = caps?.first_pass_steps
   const refine = caps?.refine_steps
+  const h3=draft.model_id==='minimax-h3'
+  const invalidPreset=h3?invalidReferencePreset(referenceInputs):undefined
+
+  async function apply(){
+    if(!h3){onApply(draft);return}
+    if(savingRef.current||invalidPreset)return
+    savingRef.current=true
+    setSaving(true)
+    setApplyError('')
+    try{
+      if(Object.keys(roleChanges).length)await api(referenceRolesPath(project.id),{roles:roleChanges},'PUT')
+      onApply({...draft,h3_reference_size_overrides:sizeOverrides(referenceInputs)})
+    }catch(error){setApplyError(errorText(error))}
+    finally{savingRef.current=false;setSaving(false)}
+  }
   useEffect(() => {
     if(currentPreview&&draft.resolution.target_mp==null)setMP(formatMP(currentPreview.target_mp))
   },[currentPreview,draft.resolution.target_mp])
@@ -42,7 +62,7 @@ export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { 
     setDraft(previous=>({...previous,resolution:{...manualPhotoResolution(previous.resolution),target_mp:next}}))
   }
   return <div className="modal-overlay"><section className="modal advanced-modal" role="dialog" aria-label={t("고급설정")}>
-    <button className="icon-button close" aria-label={t("고급설정 닫기")} onClick={onClose}><X size={19}/></button>
+    <button className="icon-button close" aria-label={t("고급설정 닫기")} disabled={saving} onClick={onClose}><X size={19}/></button>
     <p className="eyebrow">{t("FINE TUNE")}</p><h2>{t("고급설정")}</h2><p className="muted">{t("원하는 크기를 조절하고, 완성될 화면을 확인하세요.")}</p>
     <div className="advanced-section"><h3>{t("영상 설정")}</h3>
       <div className="setting-row advanced-duration-row"><DurationControl caps={caps} idPrefix="advanced-" ariaLabel={t("고급설정 영상 길이")} value={draft.duration_seconds} disabled={false} onChange={duration_seconds=>setDraft(previous=>({...previous,duration_seconds}))} onValidityChange={setDurationValid}/></div>
@@ -66,6 +86,15 @@ export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { 
       <div className="output-row"><span>{t("최종 완성 크기")}</span><ResolutionPreview plan={currentPreview}/></div>
       {error&&<p className="error-text">{error}</p>}
     </div>
+    {h3&&<H3ReferenceSizeSettings value={draft} plan={currentPreview} project={project}
+      inputs={referenceInputs} changes={roleChanges} disabled={saving}
+      onInput={(key,text)=>setReferenceInputs(current=>({...current,[key]:text}))}
+      onRole={(index,role,original)=>setRoleChanges(current=>{
+        const next={...current}
+        if(role===original)delete next[index]
+        else next[index]=role
+        return next
+      })}/>}
     <div className="advanced-section"><h3>{t("생성 설정")}</h3>
       {firstPass&&<div className="setting-row">
         <label htmlFor="h3-first-pass-steps">{t('1단계 · 확대 전 계산')}</label>
@@ -92,6 +121,8 @@ export function AdvancedVideoSettings({ value, plan, onApply, onClose,caps }: { 
       <div className="setting-row"><label htmlFor="strength">{t("사진 반영 강도")}</label><div className="slider-row"><input id="strength" type="range" min="0" max="1" step="0.05" value={draft.image_condition_strength} onChange={e => setDraft({ ...draft,image_condition_strength:Number(e.target.value) })}/><span>{draft.image_condition_strength.toFixed(2)}</span></div></div>
       </>}<div className="setting-row"><label htmlFor="seed">{t("Seed")}</label><input id="seed" type="number" min="0" step="1" value={draft.seed} onChange={e => setDraft({ ...draft,seed:Number(e.target.value) })}/></div>
     </div>
-    <footer className="modal-footer"><button className="secondary" onClick={onClose}>{t("취소")}</button><button className="primary" disabled={!currentPreview||!valid||!durationValid||!upscaleValid||!!error||!Number.isSafeInteger(draft.seed)||draft.seed<0} onClick={() => onApply(draft)}>{t("적용")}</button></footer>
+    {invalidPreset&&<p className="error-text" role="alert">{t('{0} 레퍼런스 크기는 128~2048 사이의 32픽셀 단위로 입력하세요.',{0:invalidPreset})}</p>}
+    {applyError&&<p className="error-text" role="alert">{applyError}</p>}
+    <footer className="modal-footer"><button className="secondary" disabled={saving} onClick={onClose}>{t("취소")}</button><button className="primary" disabled={saving||!!invalidPreset||!currentPreview||!valid||!durationValid||!upscaleValid||!!error||!Number.isSafeInteger(draft.seed)||draft.seed<0} onClick={()=>void apply()}>{t("적용")}</button></footer>
   </section></div>
 }

@@ -6966,6 +6966,22 @@
             "maxItems": 500,
             "minItems": 1,
             "title": "Paths"
+          },
+          "h3_reference_tag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CHAR",
+                  "BG",
+                  "PROP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H3 Reference Tag"
           }
         },
         "additionalProperties": false,
@@ -8437,6 +8453,16 @@
               }
             ],
             "title": "Source Height"
+          },
+          "h3_reference_auto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/H3ReferenceAutomaticSizes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9312,6 +9338,20 @@
             "minimum": 0.0,
             "title": "Image Condition Strength",
             "default": 0.9
+          },
+          "h3_reference_size_overrides": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/H3ReferenceSizeOverride"
+            },
+            "propertyNames": {
+              "enum": [
+                "540p",
+                "720p",
+                "1080p"
+              ]
+            },
+            "type": "object",
+            "title": "H3 Reference Size Overrides"
           }
         },
         "additionalProperties": false,
@@ -9472,6 +9512,20 @@
             "minimum": 0.0,
             "title": "Image Condition Strength",
             "default": 0.9
+          },
+          "h3_reference_size_overrides": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/H3ReferenceSizeOverride"
+            },
+            "propertyNames": {
+              "enum": [
+                "540p",
+                "720p",
+                "1080p"
+              ]
+            },
+            "type": "object",
+            "title": "H3 Reference Size Overrides"
           }
         },
         "additionalProperties": false,
@@ -9557,6 +9611,97 @@
         "additionalProperties": false,
         "type": "object",
         "title": "QueueStart"
+      },
+      "H3ReferenceSizeOverride": {
+        "properties": {
+          "general": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "multipleOf": 32,
+                "maximum": 2048,
+                "minimum": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General"
+          },
+          "character": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "multipleOf": 32,
+                "maximum": 2048,
+                "minimum": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "multipleOf": 32,
+                "maximum": 2048,
+                "minimum": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "prop": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "multipleOf": 32,
+                "maximum": 2048,
+                "minimum": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prop"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "H3ReferenceSizeOverride"
+      },
+      "H3ReferenceAutomaticSizes": {
+        "properties": {
+          "general": {
+            "type": "integer",
+            "title": "General"
+          },
+          "character": {
+            "type": "integer",
+            "title": "Character"
+          },
+          "background": {
+            "type": "integer",
+            "title": "Background"
+          },
+          "prop": {
+            "type": "integer",
+            "title": "Prop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "general",
+          "character",
+          "background",
+          "prop"
+        ],
+        "title": "H3ReferenceAutomaticSizes"
       }
     }
   }

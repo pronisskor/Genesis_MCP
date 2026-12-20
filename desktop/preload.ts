@@ -71,10 +71,10 @@ if(process.argv.includes('--genesis-result-prompt')){
     if (file && !path) throw new Error('내 컴퓨터에 저장된 사진 파일을 끌어놓아 주세요.')
     return ipcRenderer.invoke('genesis:import-image', projectId, path)
   },
-  importImages: (projectId: string, files?: File[]|string[]) => {
+  importImages: (projectId: string, files?: File[]|string[], referenceTag?: string) => {
     const paths = files?.map(file => typeof file==='string'?file:webUtils.getPathForFile(file))
     if (paths?.some(path => !path)) throw new Error('내 컴퓨터에 저장된 사진 파일을 선택하세요.')
-    return ipcRenderer.invoke('genesis:import-images', projectId, paths)
+    return ipcRenderer.invoke('genesis:import-images', projectId, paths, referenceTag)
   },
   importImageFolder:(projectId:string,path?:string,recursive=false)=>ipcRenderer.invoke('genesis:import-image-folder',projectId,path,recursive),
   saveResult: (projectId: string, resultId: string,detailed=false) => ipcRenderer.invoke('genesis:save-result', projectId, resultId,detailed),

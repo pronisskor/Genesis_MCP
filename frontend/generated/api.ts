@@ -2524,6 +2524,8 @@ export interface components {
         InputFiles: {
             /** Paths */
             paths: string[];
+            /** H3 Reference Tag */
+            h3_reference_tag?: ("CHAR" | "BG" | "PROP") | null;
         };
         /** JobSnapshot */
         JobSnapshot: {
@@ -3086,6 +3088,7 @@ export interface components {
             source_width?: number | null;
             /** Source Height */
             source_height?: number | null;
+            h3_reference_auto?: components["schemas"]["H3ReferenceAutomaticSizes"] | null;
         };
         /** ResolutionRequest */
         ResolutionRequest: {
@@ -3451,6 +3454,10 @@ export interface components {
              * @default 0.9
              */
             image_condition_strength: number;
+            /** H3 Reference Size Overrides */
+            h3_reference_size_overrides?: {
+                [key: string]: components["schemas"]["H3ReferenceSizeOverride"];
+            };
         };
         /** VideoRequest */
         VideoRequest: {
@@ -3519,6 +3526,10 @@ export interface components {
              * @default 0.9
              */
             image_condition_strength: number;
+            /** H3 Reference Size Overrides */
+            h3_reference_size_overrides?: {
+                [key: string]: components["schemas"]["H3ReferenceSizeOverride"];
+            };
         };
         /** WorkflowResume */
         WorkflowResume: {
@@ -3541,6 +3552,28 @@ export interface components {
         /** QueueStart */
         genesis__contracts__queue__QueueStart: {
             current?: components["schemas"]["QueueEntryInput"] | null;
+        };
+        /** H3ReferenceSizeOverride */
+        H3ReferenceSizeOverride: {
+            /** General */
+            general?: number | null;
+            /** Character */
+            character?: number | null;
+            /** Background */
+            background?: number | null;
+            /** Prop */
+            prop?: number | null;
+        };
+        /** H3ReferenceAutomaticSizes */
+        H3ReferenceAutomaticSizes: {
+            /** General */
+            general: number;
+            /** Character */
+            character: number;
+            /** Background */
+            background: number;
+            /** Prop */
+            prop: number;
         };
     };
     responses: never;

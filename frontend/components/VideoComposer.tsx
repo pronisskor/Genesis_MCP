@@ -1,6 +1,6 @@
 import type {ReferenceSelection} from './ReferencePicker'
 import { t } from '../lib/i18n'
-import { type ProjectRecord, type VideoRequest } from '../lib/client'
+import { type ImportPhotos, type ProjectRecord, type VideoRequest } from '../lib/client'
 import { VideoModelSelector } from './VideoModelSelector'
 import { VideoReferenceSelection } from './VideoReferenceSelection'
 import {selectedVideoModel,type VideoModel,type VideoDraftCache} from '../lib/video-models'
@@ -9,7 +9,7 @@ import {withPhotoSize} from '../lib/photo-size-auto'
 import {H3PromptInput} from './H3PromptInput'
 import {H3ReferenceAudio} from './H3ReferenceAudio'
 
-export function VideoComposer({value,project,disabled,onChange,onImage,onProject,idPrefix='',models,onImport,draftCache,onReferenceSelection}:{value:VideoRequest;project:ProjectRecord;disabled:boolean;onChange:(v:VideoRequest)=>void;onImage:(slot:'start'|'end',file?:File)=>Promise<void>;onProject?:(p:ProjectRecord)=>void;idPrefix?:string;models:VideoModel[];draftCache:VideoDraftCache;onImport:(files?:File[])=>Promise<string[]>;onReferenceSelection?:(value:ReferenceSelection)=>void}){
+export function VideoComposer({value,project,disabled,onChange,onImage,onProject,idPrefix='',models,onImport,draftCache,onReferenceSelection}:{value:VideoRequest;project:ProjectRecord;disabled:boolean;onChange:(v:VideoRequest)=>void;onImage:(slot:'start'|'end',file?:File)=>Promise<void>;onProject?:(p:ProjectRecord)=>void;idPrefix?:string;models:VideoModel[];draftCache:VideoDraftCache;onImport:ImportPhotos;onReferenceSelection?:(value:ReferenceSelection)=>void}){
   const model=selectedVideoModel(models,value),caps=model?.capabilities,ltx=caps?.negative_prompt??false
   const chooseModel=models.length!==1||models[0].id!=='ltx-2.3'||value.model_id!=='ltx-2.3'
   const h3=value.model_id==='minimax-h3'

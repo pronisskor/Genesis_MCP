@@ -25,7 +25,7 @@ export function videoModels(models:VideoModel[]|undefined,ready:boolean,track?:s
 }
 export function selectedVideoModel(models:VideoModel[],value:VideoRequest){return models.find(m=>m.id===value.model_id)}
 export function selectVideoModel(value:VideoRequest,model:VideoModel):VideoRequest{
-  if(model.id==='ltx-2.3')value=Object.fromEntries(ltxVideoFields.map(key=>[key,value[key]])) as VideoRequest
+  if(model.id==='ltx-2.3')value=Object.fromEntries(ltxVideoFields.map(key=>[key,value[key]])) as Pick<VideoRequest,typeof ltxVideoFields[number]>
   const caps=model.capabilities
   return {...value,model_id:model.id,negative_prompt:caps.negative_prompt?value.negative_prompt:'',
     duration_seconds:Number.isFinite(value.duration_seconds)&&value.duration_seconds>=caps.duration.min&&value.duration_seconds<=(caps.duration.max??Infinity)?value.duration_seconds:caps.duration.default,

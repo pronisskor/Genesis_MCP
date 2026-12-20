@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -124,7 +125,8 @@ class ProjectStore:
     def import_input(self, project_id: str, source: Path) -> str:
         return self.import_inputs(project_id, [source])[0]
 
-    def import_inputs(self, project_id: str, sources: list[Path]) -> list[str]:
+    def import_inputs(self, project_id: str, sources: list[Path], *,
+                      display_name: Callable[[str], str] | None = None) -> list[str]:
         if not sources:
             raise ValueError("추가할 사진을 선택하세요.")
         with self.lock:
@@ -139,7 +141,11 @@ class ProjectStore:
                 for source, destination in zip(sources, destinations):
                     shutil.copyfile(source, destination)
                     project.inputs.append(str(destination))
-                    project.input_metadata[str(destination)] = {'name': source.name, 'created_at': now()}
+                    name = display_name(source.name) if display_name else source.name
+                    metadata = {'name': name, 'created_at': now()}
+                    if name != source.name:
+                        metadata['original_name'] = source.name
+                    project.input_metadata[str(destination)] = metadata
                 self.save(project)
             except BaseException:
                 for destination in destinations:

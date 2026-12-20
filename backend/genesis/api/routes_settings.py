@@ -2,7 +2,8 @@ from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from genesis.contracts.projects import AppSettings
 from genesis.contracts.requests import ResolutionRequest
-from genesis.resolution import ResolutionPlan, resolve_resolution, source_size
+from genesis.resolution import H3ReferenceAutomaticSizes, ResolutionPlan, resolve_resolution, source_size
+from genesis.video.minimax_h3.reference_sizing import automatic_sizes
 from genesis.storage.preferences import OutputPreferences
 from genesis.video.providers import upscale_parameters
 
@@ -22,7 +23,11 @@ def preview(request: Request, body: PreviewRequest):
     try:
         image_size = source_size(body.start_image_path) if body.resolution.ratio_basis == "image" else None
         caps = request.app.state.video_providers.get(body.model_id)['capabilities']
-        return resolve_resolution(body.resolution, image_size, **upscale_parameters(caps, body.upscale_factor))
+        plan = resolve_resolution(body.resolution, image_size, **upscale_parameters(caps, body.upscale_factor))
+        if body.model_id == 'minimax-h3':
+            plan.h3_reference_auto = H3ReferenceAutomaticSizes(**automatic_sizes(
+                body.resolution.preset, min(plan.stage1_width, plan.stage1_height)))
+        return plan
     except (ValueError, OSError) as exc:
         raise HTTPException(422, str(exc))
 

@@ -10,17 +10,31 @@ def nonblank_prompt(value):
     return value
 
 RATIO = Literal["1:1", "2:1", "3:2", "4:3", "5:4", "16:9", "1:2", "2:3", "3:4", "4:5", "9:16"]
+VideoPreset = Literal["540p", "720p", "1080p"]
+H3ReferenceRole = Literal["auto", "scene", "character", "face", "prop"]
+H3ReferenceTag = Literal["CHAR", "BG", "PROP"]
 DEFAULT_NEGATIVE_PROMPT = "blurry, out of focus, overexposed, underexposed, low contrast, washed out colors, excessive noise, grainy texture, poor lighting, flickering, motion blur, distorted proportions, unnatural skin tones, deformed facial features, asymmetrical face, missing facial features, extra limbs, disfigured hands, wrong hand count, artifacts around text, inconsistent perspective, camera shake, incorrect depth of field"
 
 
 class ResolutionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    preset: Literal["540p", "720p", "1080p"] = "540p"
+    preset: VideoPreset = "540p"
     target_mp: float | None = Field(default=None, ge=0.01, le=10)
     ratio: RATIO = "16:9"
     ratio_basis: Literal["video", "image"] = "video"
     source_size_auto: bool = False
     source_size_explicit: bool = False
+
+
+H3ReferencePixels = Annotated[int, Field(strict=True, ge=128, le=2048, multiple_of=32)]
+
+
+class H3ReferenceSizeOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    general: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
+    character: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
+    background: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
+    prop: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class VideoRequest(BaseModel):
@@ -42,6 +56,8 @@ class VideoRequest(BaseModel):
     h3_randomize_seed: bool | None = Field(default=None, strict=True, exclude_if=lambda value: value is None)
     h3_audio_reference_ids: list[Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]] = Field(
         default_factory=list, max_length=3, exclude_if=lambda value: not value)
+    h3_reference_size_overrides: dict[VideoPreset, H3ReferenceSizeOverride] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
     resolution: ResolutionRequest = Field(default_factory=ResolutionRequest)
     image_interpolation: Literal["bicubic", "bilinear"] = "bicubic"
     image_condition_strength: float = Field(default=0.9, ge=0, le=1)
@@ -55,6 +71,8 @@ class VideoRequest(BaseModel):
                 raise ValueError("같은 참조 음성을 두 번 선택할 수 없습니다.")
         if self.model_id != "minimax-h3" and (self.h3_first_pass_steps is not None or self.h3_refine_steps is not None):
             raise ValueError("이 계산 단계 선택은 MiniMax H3에서만 사용할 수 있습니다.")
+        if self.model_id != "minimax-h3" and self.h3_reference_size_overrides:
+            raise ValueError("레퍼런스 크기 설정은 MiniMax H3에서만 사용할 수 있습니다.")
         if self.model_id != "minimax-h3" and (self.seed < 0 or self.h3_randomize_seed is not None):
             raise ValueError("음수 시드와 이 시드 변경 방식은 MiniMax H3에서만 사용할 수 있습니다.")
         if self.model_id == "ltx-2.3":
