@@ -127,11 +127,11 @@ async function request<T>(route: string, body?: unknown, method?: string, signal
     const error=recordRequestFailure(key,serial,operation,kind,status,detail);report(error.diagnostic);return error
   }
   for(let pending;pending=projectRequestWait(projectId,deleting);)await pending
-  const form=body instanceof FormData
+  const raw=body instanceof FormData||body instanceof Blob
   let response:Response
   try{response = await fetch(connection.baseUrl + route, { method: verb,
-    headers: { 'X-Genesis-Token': connection.token, ...(body === undefined || form ? {} : { 'Content-Type': 'application/json' }) },
-    body: form ? body : body === undefined ? undefined : JSON.stringify(body), signal })}
+    headers: { 'X-Genesis-Token': connection.token, ...(body === undefined || raw ? {} : { 'Content-Type': 'application/json' }) },
+    body: raw ? body : body === undefined ? undefined : JSON.stringify(body), signal })}
   catch(error){if(signal?.aborted)throw error;throw await failed('network')}
   let value
   try{value=await response.json()}catch(error){if(signal?.aborted)throw error;throw await failed('response',response.status)}

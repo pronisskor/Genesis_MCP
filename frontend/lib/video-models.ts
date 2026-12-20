@@ -1,7 +1,7 @@
 import type { VideoRequest, ResultRecord } from './client'
 
 export interface VideoCapabilities {
-  input_mode: string; min_reference_images?: number; max_reference_images: number
+  input_mode: string; min_reference_images?: number; max_reference_images: number; max_reference_audios?: number
   negative_prompt: boolean; samplers: string[]; duration: {min:number;max?:number;default:number}
   fps: number|null; frame_grid?: {modulus:number;remainder:number}; continuation: boolean; upscale: number
   upscale_range?: {min:number;max:number;default:number;step:number;alignment:number}

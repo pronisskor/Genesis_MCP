@@ -19,6 +19,11 @@ import {photoImportNotice} from '../lib/photo-import'
 import {normalizePhotoSize,withPhotoSize} from '../lib/photo-size-auto'
 import {projectImageDraft,projectVideoDraft} from '../lib/project-drafts'
 
+function clearVideoInputs(request:VideoRequest):VideoRequest{
+  return {...request,prompt:'',negative_prompt:'',start_image_path:null,end_image_path:null,
+    reference_image_paths:[],h3_audio_reference_ids:undefined}
+}
+
 export function QueueComposer({models,project,initialVideo,initialKind,item,queueItems=[],onSave,onImport,onImportImages,onProject,onClose,onReferenceSelection}:{models:VideoModel[];project:ProjectRecord;initialVideo?:VideoRequest|null;initialKind:'image'|'video';item:QueueItem|null;queueItems?:QueueItem[];onSave:(entry:ReturnType<typeof queueInput>,id?:string)=>Promise<void>;onImport:(file?:File)=>Promise<string|null>;onImportImages:(files?:File[])=>Promise<string[]>;onProject:(p:ProjectRecord)=>void;onClose:()=>void;onReferenceSelection?:(value:ReferenceSelection)=>void}){
   const draftCache=useRef<VideoDraftCache>(new Map())
   const [kind,setKind]=useState<'image'|'video'>(item?.kind==='image'?'image':item?.kind==='video'?'video':initialKind)
@@ -26,7 +31,7 @@ export function QueueComposer({models,project,initialVideo,initialKind,item,queu
   const [image,setImage]=useState<ImageRequest>(()=>item?.kind==='image'?projectImageDraft({...project,requests:{...project.requests,image:structuredClone(item.request) as ImageRequest}}):{...projectImageDraft(project),prompt:''})
   const [video,setVideo]=useState<VideoRequest>(()=>{
     const fallback=projectVideoDraft(initialVideo?{...project,requests:{...project.requests,video:initialVideo}}:project,models)
-    if(item?.kind!=='video')return {...fallback,prompt:'',negative_prompt:'',start_image_path:null,end_image_path:null,reference_image_paths:[]}
+    if(item?.kind!=='video')return clearVideoInputs(fallback)
     const request=projectVideoDraft({...project,requests:{...project.requests,model_drafts:undefined,video:structuredClone(item.request) as VideoRequest}},models)
     return {...request,resolution:normalizePhotoSize(request.resolution,fallback.resolution)}
   })
@@ -37,7 +42,7 @@ export function QueueComposer({models,project,initialVideo,initialKind,item,queu
   const [editId,setEditId]=useState(item?.id)
   const saving=useRef(false)
   const valid=kind==='image'?validImageRequest(image):durationValid&&upscaleValid&&!!video.prompt.trim()&&!!plan&&validVideoInputs(video,caps)
-  async function save(){if(saving.current||busy||!valid)return;saving.current=true;setBusy(true);setError('');try{await onSave(preserveQueueTitle(queueInput(kind,kind==='image'?image:video),item,editId,queueItems),editId);setSaved(n=>n+1);setEditId(undefined);if(kind==='image')setImage(v=>({...v,prompt:''}));else setVideo(v=>({...v,prompt:'',negative_prompt:'',start_image_path:null,end_image_path:null,reference_image_paths:[]}))}catch(e){setError(errorText((e as Error)))}finally{saving.current=false;setBusy(false)}}
+  async function save(){if(saving.current||busy||!valid)return;saving.current=true;setBusy(true);setError('');try{await onSave(preserveQueueTitle(queueInput(kind,kind==='image'?image:video),item,editId,queueItems),editId);setSaved(n=>n+1);setEditId(undefined);if(kind==='image')setImage(v=>({...v,prompt:''}));else setVideo(clearVideoInputs)}catch(e){setError(errorText((e as Error)))}finally{saving.current=false;setBusy(false)}}
   async function importReference(files?:File[]){if(saving.current||busy)return [];setBusy(true);try{return await onImportImages(files)}finally{setBusy(false)}}
   async function storePhotos(files:File[]){setError('');try{const paths=await importReference(files);if(paths.length)setPhotoNotice(photoImportNotice(paths.length))}catch(e){setError(errorText(e))}}
   async function photo(slot?:'start'|'end',file?:File){if(saving.current||busy)return;saving.current=true;setBusy(true);setError('');try{const path=await onImport(file);if(path&&slot)setVideo(v=>withPhotoSize(v,{...v,[slot==='start'?'start_image_path':'end_image_path']:path}))}catch(e){setError(errorText((e as Error)))}finally{saving.current=false;setBusy(false)}}
