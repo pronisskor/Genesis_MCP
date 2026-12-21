@@ -62,26 +62,31 @@ class McpAdapters:
         if not ready:raise McpError('NEEDS_SETUP')
 
     def status(self,args,grant,effect):
-        return {'product':'genesis-mcp','version':'0.1.5','backend_ready':True,'features':self.features(),
+        return {'product':'genesis-mcp','version':'0.1.13','backend_ready':True,'features':self.features(),
             'hardware_fit':{'target_ram_gb':16,'target_vram_gb':8,'measured':False,'h3_engine_profile':'minimax-h3-16gb'},
-            'generation_running':bool(self.state.jobs.busy_id()),'permissions':{'projects':grant.projects,'features':grant.features,'rights':grant.rights}}
+            'generation_running':bool(self.state.jobs.busy_id()),'permissions':{'project_scope':grant.project_scope,'projects':grant.projects,'features':grant.features,'rights':grant.rights}}
 
-    def project_summary(self, project_id):
-        project=project_views(self.app).snapshot(project_id)['project']
+    @staticmethod
+    def project_summary(project):
         return {'project_id':project.id,'name':project.name,'created_at':project.created_at,'updated_at':project.updated_at,'results_total':len(project.results),'inputs_total':len(project.inputs)}
 
     def projects(self,args,grant,effect):
         if args['action']=='list':
             offset,limit=args.get('offset',0),min(args.get('limit',24),24)
+            if grant.project_scope == 'all':
+                allowed = [project for project in self.state.projects.list() if project.id != 'app-agent-workspace']
+                end = offset + limit
+                return {'items': [self.project_summary(project) for project in allowed[offset:end]],
+                        'total': len(allowed), 'next_offset': end if end < len(allowed) else None}
             values=[]
             for identity in grant.projects[offset:offset+limit]:
-                try:values.append(self.project_summary(identity))
+                try:values.append(self.project_summary(project_views(self.app).snapshot(identity)['project']))
                 except FileNotFoundError:continue
             return {'items':values,'total':len(grant.projects),'next_offset':offset+limit if offset+limit<len(grant.projects) else None}
         if args['action']=='create':
             project=self.state.projects.create(args['name'])
-            return self.project_summary(project.id)
-        return self.project_summary(args['project_id'])
+            return self.project_summary(project)
+        return self.project_summary(project_views(self.app).snapshot(args['project_id'])['project'])
 
     def asset(self,args,grant,effect):
         if args['action']=='list':return self.assets.list(args['project_id'],args.get('offset',0),min(args.get('limit',24),24))

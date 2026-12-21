@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { LoaderCircle, Trash2 } from 'lucide-react'
 import { api, type ResourceSnapshot } from '../lib/client'
 import { formatMemory, formatPercent, formatTemperature, memoryPercent } from '../lib/resource-display'
 import { errorText, t, uiText, useUiMessage } from '../lib/i18n'
+import { ApiRequestError } from '../lib/request-status'
 
 function MiniMetric({ label, value, temperature }: { label: string; value: number | null | undefined; temperature?: number | null }) {
   const available = typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
@@ -32,19 +33,27 @@ export function ResourceStatus({ value, readyLabel = t('준비됨') }: { value: 
     setOpen(true)
     try {
       const result = await api<{ cleared: boolean }>(`/system/cache/${kind}`, {})
-      setMessage(uiText(result.cleared ? kind === 'memory' ? '메모리 캐시를 삭제했습니다.' : 'VRAM 캐시를 삭제했습니다.' : '삭제할 VRAM 캐시가 없습니다.'))
-    } catch (error) { setMessage(errorText(error)) }
+      setMessage(uiText(kind === 'memory' ? '앱 메모리 캐시를 정리했습니다.'
+        : result.cleared ? 'VRAM 캐시를 삭제했습니다.' : '삭제할 VRAM 캐시가 없습니다.'))
+    } catch (error) {
+      setMessage(error instanceof ApiRequestError
+        ? uiText(error.issue.detail || '캐시를 삭제하지 못했습니다. 다시 시도해 주세요.')
+        : errorText(error))
+    }
     finally { setClearing(null) }
   }
   const cacheButton = (kind: 'memory' | 'vram') => <button type="button" className="resource-cache-button"
-    disabled={clearing !== null} aria-busy={clearing === kind}
+    aria-disabled={clearing !== null} aria-busy={clearing === kind}
     aria-label={t(kind === 'memory' ? '메모리 캐시 삭제' : 'VRAM 캐시 삭제')}
     title={t(clearing === kind ? '삭제 중…' : kind === 'memory' ? '앱의 메모리 캐시 삭제' : '앱의 미사용 VRAM 캐시 삭제')}
-    onClick={() => void clearCache(kind)}><Trash2 size={13} aria-hidden="true"/></button>
+    onClick={() => void clearCache(kind)}>{clearing === kind
+      ? <LoaderCircle size={13} className="spin" aria-hidden="true"/>
+      : <Trash2 size={13} aria-hidden="true"/>}</button>
   const stale = !value || value.status === 'stale' || value.status === 'unavailable'
   const gpu = value?.gpus?.find(item => item.adapter_id === value.selected_gpu_id)
   const note = !value ? t('측정 연결 중') : value.status === 'warming_up' ? t('측정 준비 중')
-    : value.status === 'stale' ? t('측정 중단') : value.status === 'partial' || value.status === 'unavailable' ? t('일부 측정 불가') : ''
+    : value.status === 'stale' ? t('측정 중단') : value.status === 'unavailable' ? t('측정 불가')
+      : value.status === 'partial' ? t('일부 측정 불가') : ''
   const cpu = stale ? null : value?.cpu_percent
   const ram = stale ? null : value?.ram_percent
   const gpuUsage = stale ? null : gpu?.utilization_percent
@@ -99,10 +108,12 @@ export function ResourceStatus({ value, readyLabel = t('준비됨') }: { value: 
     }} onFocus={() => setOpen(true)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setPinned(false) }
     }} onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); setPinned(false); event.stopPropagation() } }}>
-    <button type="button" className="resource-monitor-toggle" aria-label={`${t('PC 자원 사용량')} · ${readyLabel}`}
+    <button type="button" className="resource-monitor-toggle" aria-label={`${t('PC 자원 사용량')} · ${note || readyLabel}`}
       aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-haspopup="dialog"
-      title={`${readyLabel} · ${t('PC 자원 사용량')}`} onClick={() => { setPinned(!pinned); setOpen(!pinned) }}>
-      <span className="resource-monitor-state" title={readyLabel}><span className="resource-monitor-dot"/></span>
+      title={`${note || readyLabel} · ${t('PC 자원 사용량')}`} onClick={() => { setPinned(!pinned); setOpen(!pinned) }}>
+      <span className="resource-monitor-state" data-live={value?.status === 'ready' || value?.status === 'partial'}>
+        <span className="resource-monitor-dot"/>
+      </span>
       {layout.folded && <span className="resource-monitor-folded-label">PC <span aria-hidden="true">▥</span></span>}
     </button>
     {!layout.folded && <span className="resource-monitor-meters">
@@ -126,7 +137,7 @@ export function ResourceStatus({ value, readyLabel = t('준비됨') }: { value: 
       {gpu?.name && <span className="resource-monitor-device">{gpu.name}</span>}
       <span className="resource-monitor-footnote">{note || t('온도는 확인 가능한 센서만 표시합니다')}</span>
       {layout.folded && <span className="resource-cache-actions">{cacheButton('memory')}{cacheButton('vram')}</span>}
-      <span className="resource-cache-message" role="status" aria-live="polite">{message}</span>
+      <span className="resource-cache-message" role="status" aria-live="polite">{clearing ? t('삭제 중…') : message}</span>
     </span>}
   </span>
 }

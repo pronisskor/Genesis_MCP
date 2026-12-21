@@ -13,7 +13,7 @@ module.exports=async function({gui,ROOT,out}){
   await page.evaluateOnNewDocument(connection=>{window.genesis={connection:async()=>connection,mcpSetup:async()=>({node_ready:false,registration_available:true})};},{baseUrl:gui.baseUrl,token:gui.token});
   await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>document.body.innerText.includes('연결 권한 시험 프로젝트'));
   assert(await page.evaluate(()=>document.body.innerText.includes('MCP 실행 도구 준비 필요')));assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
-  assert(await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='연결 권한 만들기').disabled));
+  assert(await page.evaluate(()=>!Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='연결 만들기'&&!b.disabled)));
   const colors=await page.$eval('.mcp-setup-needed',node=>({bg:getComputedStyle(node).backgroundColor,fg:getComputedStyle(node).color}));assert.notEqual(colors.bg,colors.fg);
   await page.screenshot({path:path.join(out,'connection-dark-narrow.png'),fullPage:true});return {dark_narrow_ui:true,missing_runtime_explained:true,create_disabled_until_runtime_ready:true};
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

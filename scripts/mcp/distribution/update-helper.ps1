@@ -1,8 +1,64 @@
-param([Parameter(Mandatory=$true)][string]$Journal,[switch]$Recover,[switch]$Installer)
+﻿param([Parameter(Mandatory=$true)][string]$Journal,[switch]$Recover,[switch]$Installer,[switch]$ShowProgress)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Read-Json($file){Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json}
-function Save-State($state){$script:transaction.state=$state;$script:transaction | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $Journal -Encoding UTF8}
+function Save-State($state){
+ $script:transaction.state=$state
+ $temporary=$Journal+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
+ try{
+  [IO.File]::WriteAllText($temporary,($script:transaction | ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+  for($attempt=0;;$attempt++){
+   try{[IO.File]::Replace($temporary,$Journal,[NullString]::Value);break}
+   catch [IO.IOException]{if($attempt -ge 20){throw};Start-Sleep -Milliseconds 100}
+  }
+ }finally{if([IO.File]::Exists($temporary)){[IO.File]::Delete($temporary)}}
+}
+function Open-UpdateWindow($state,$language){
+ $runspace=[RunspaceFactory]::CreateRunspace()
+ $runspace.ApartmentState='STA';$runspace.ThreadOptions='ReuseThread';$runspace.Open()
+ $worker=[PowerShell]::Create();$worker.Runspace=$runspace
+ $null=$worker.AddScript({param($state,$language)
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
+  Add-Type -Name UpdateWindow -Namespace Genesis -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool ShowWindow(System.IntPtr handle, int command);
+'@
+  $en=$language -eq 'en'
+  $form=[Windows.Forms.Form]::new()
+  $form.Text=if($en){'Genesis MCP Update'}else{'Genesis MCP 업데이트'}
+  $form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog'
+  $form.MaximizeBox=$false;$form.MinimizeBox=$false;$form.ControlBox=$false
+  $form.ClientSize=[Drawing.Size]::new(400,136)
+  $label=[Windows.Forms.Label]::new()
+  $label.SetBounds(20,16,360,54)
+  $label.Text=if($en){"Applying the update.`nGenesis will reopen when it finishes."}else{"업데이트를 적용하고 있습니다.`n완료되면 Genesis가 자동으로 열립니다."}
+  $bar=[Windows.Forms.ProgressBar]::new()
+  $bar.SetBounds(20,82,360,16);$bar.Style='Marquee'
+  $form.Controls.AddRange(@($label,$bar))
+  $timer=[Windows.Forms.Timer]::new();$timer.Interval=250
+  $form.Add_Shown({
+   # The PowerShell host is hidden. Reveal the form after the host's initial show state has been consumed.
+   $null=$form.BeginInvoke([Action]{[Genesis.UpdateWindow]::ShowWindow($form.Handle,5) | Out-Null;$form.Activate();$state.Visible=$true})
+   $timer.Start()
+  })
+  $form.Add_FormClosing({param($sender,$event) if(!$state.Done -and $event.CloseReason -eq 'UserClosing'){$event.Cancel=$true}})
+  $timer.Add_Tick({
+   if(!$state.Done){return}
+   $seconds=([DateTime]::UtcNow-$state.FinishedAt).TotalSeconds
+   if($state.RestartPid){
+    $child=Get-Process -Id $state.RestartPid -ErrorAction SilentlyContinue
+    if(($child -and $child.MainWindowHandle -ne [IntPtr]::Zero) -or $seconds -ge 10){$form.Close()}
+   }else{
+    $bar.Visible=$false;$form.ControlBox=$true
+    $label.Text=if($en){'The update did not finish. Open Genesis again to retry.'}else{'업데이트를 마치지 못했습니다. Genesis를 다시 실행해 주세요.'}
+    if($seconds -ge 12){$form.Close()}
+   }
+  })
+  try{[Windows.Forms.Application]::Run($form)}finally{$timer.Dispose();$form.Dispose()}
+ }).AddArgument($state).AddArgument($language)
+ return @{Worker=$worker;Runspace=$runspace;Work=$worker.BeginInvoke()}
+}
 function No-Links($file){for($at=[IO.Path]::GetFullPath($file);$at;$at=[IO.Path]::GetDirectoryName($at)){if((Test-Path -LiteralPath $at) -and (([IO.File]::GetAttributes($at) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'Linked update path'}}}
 function Hash($file){$stream=[IO.File]::OpenRead([IO.Path]::GetFullPath($file));$algorithm=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}finally{$algorithm.Dispose();$stream.Dispose()}}
 $transaction=Read-Json $Journal
@@ -16,16 +72,27 @@ $installed=Read-Json (Join-Path $identityRoot 'resources/update-release.json')
 if($installed.repository -ne 'pronisskor/Genesis_MCP' -or $transaction.release.repository -ne $installed.repository -or $transaction.release.product -ne 'com.genesis.mcp'){throw 'Wrong update product'}
 foreach($candidate in @($stage,$backup)){if(-not [IO.Path]::GetFullPath($candidate).StartsWith($product+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Update root escaped'};No-Links $candidate}
 $ready=Join-Path $cache ('helpers/'+$transaction.id+'.ready.json')
-@{schema=1;helper_pid=$PID;transaction_id=$transaction.id} | ConvertTo-Json -Compress | Set-Content -LiteralPath $ready -Encoding UTF8
 $maintenance=Join-Path $transaction.data_root 'service/maintenance.json'
+$window=$null;$mutex=$null;$locked=$false
+$progress=[hashtable]::Synchronized(@{Visible=$false;Done=$false;FinishedAt=[DateTime]::MinValue;RestartPid=0})
+try{
+if($ShowProgress -and !$Installer -and !$Recover){
+ $language='ko'
+ try{$language=(Read-Json (Join-Path $transaction.data_root 'app-preferences.json')).language}catch{}
+ try{
+  $window=Open-UpdateWindow $progress $language
+  $deadline=[DateTime]::UtcNow.AddSeconds(3)
+  while(!$progress.Visible -and !$window.Work.IsCompleted -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 40}
+ }catch{Write-Warning 'Genesis update window could not be shown.'}
+}
+@{schema=1;helper_pid=$PID;transaction_id=$transaction.id} | ConvertTo-Json -Compress | Set-Content -LiteralPath $ready -Encoding UTF8
 if(!$Installer){
  $deadline=[DateTime]::UtcNow.AddSeconds(150)
  while((Get-Process -Id $transaction.broker_pid -ErrorAction SilentlyContinue) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 200}
  if(Get-Process -Id $transaction.broker_pid -ErrorAction SilentlyContinue){Save-State 'aborted_busy';exit 2}
 }
 $normalized=$target.ToLowerInvariant();$bytes=[Text.Encoding]::UTF8.GetBytes($normalized);$hasher=[Security.Cryptography.SHA256]::Create();$key=([BitConverter]::ToString($hasher.ComputeHash($bytes))).Replace('-','').ToLowerInvariant();$hasher.Dispose()
-$mutex=New-Object Threading.Mutex($false,('Global\GenesisBackendLease-'+$key));$locked=$false
-try{
+$mutex=New-Object Threading.Mutex($false,('Global\GenesisBackendLease-'+$key))
  try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}
  if(-not $locked){Save-State 'aborted_busy';exit 2}
  $owner=Read-Json $maintenance
@@ -74,11 +141,26 @@ try{
  Save-State 'applied'
  Remove-Item -LiteralPath $maintenance
  if($Installer){exit 0}
- $restarted=Start-Process -FilePath (Join-Path $target 'Genesis.exe') -WorkingDirectory $target -WindowStyle Hidden -PassThru
- $transaction | Add-Member -NotePropertyName restarted_pid -NotePropertyValue $restarted.Id -Force;Save-State 'applied'
+ try{
+  $restarted=Start-Process -FilePath (Join-Path $target 'Genesis.exe') -WorkingDirectory $target -WindowStyle Hidden -PassThru
+  $progress.RestartPid=$restarted.Id
+  $transaction | Add-Member -NotePropertyName restarted_pid -NotePropertyValue $restarted.Id -Force
+  Save-State 'applied'
+ }catch{Write-Warning 'The installed update was retained. Automatic restart reporting failed.'}
 }catch{
  $transaction | Add-Member -NotePropertyName error -NotePropertyValue $_.Exception.Message -Force
  if(Test-Path -LiteralPath $backup){if(Test-Path -LiteralPath $target){$failed=Join-Path $product ('.failed-'+$transaction.id);Move-Item -LiteralPath $target -Destination $failed};Move-Item -LiteralPath $backup -Destination $target;Save-State 'rolled_back';if(Test-Path -LiteralPath $maintenance){Remove-Item -LiteralPath $maintenance}}
  elseif($Installer){Save-State 'rolled_back'}else{Save-State 'failed'}
  exit 1
-}finally{if($locked){$mutex.ReleaseMutex()};$mutex.Dispose()}
+}finally{
+ if($locked){$mutex.ReleaseMutex()}
+ if($mutex){$mutex.Dispose()}
+ if($window){
+  $progress.FinishedAt=[DateTime]::UtcNow
+  $progress.Done=$true
+  try{
+   if(!$window.Work.AsyncWaitHandle.WaitOne(16000)){$window.Worker.Stop()}
+   else{$null=$window.Worker.EndInvoke($window.Work)}
+  }catch{}finally{$window.Worker.Dispose();$window.Runspace.Dispose()}
+ }
+}

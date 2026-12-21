@@ -106,6 +106,11 @@ export class ServiceBroker{
     try{
      if(route==='/_gui/mcp/grants'&&req.method==='GET'){respond(res,200,{items:this.grants.list()});return;}
      if(route==='/_gui/mcp/grants'&&req.method==='POST'){respond(res,200,this.grants.create(await jsonBody(req,32768)));return;}
+     if(route==='/_gui/mcp/project-scope'&&req.method==='POST'){
+      const body=await jsonBody(req,1024);
+      if(!body||Object.keys(body).length!==2||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||body.project_scope!=='all')throw fail('INVALID_INPUT');
+      respond(res,200,this.grants.allowAllProjects(body.id));return;
+     }
      if(route==='/_gui/mcp/revoke'&&req.method==='POST'){const body=await jsonBody(req,1024);if(Object.keys(body).join()!=='id')throw fail('INVALID_INPUT');respond(res,200,this.grants.revoke(body.id));return;}
      if(route==='/_gui/mcp/setup'&&req.method==='POST'){const args=parseCall('genesis_setup',await jsonBody(req,4096));respond(res,200,await this.setup(args,{id:'gui',setup_features:[args.feature]}));return;}
      if(route==='/_gui/mcp/update'&&req.method==='POST'){
@@ -150,10 +155,10 @@ export class ServiceBroker{
   }finally{this.inflight--;this.lastUse=Date.now();}
  }
  async dispatch(tool,args,grant){
-  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.12',generation_admitted:false};
+  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.13',generation_admitted:false};
   if(tool==='genesis_setup')return this.setup(args,grant);
   if(!this.backend.connection)throw fail('NEEDS_SETUP');
-  const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};
+  const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,project_scope:grant.project_scope??'selected',rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};
   const key=requirement(tool,args).mutating?effectKey(this.paths.id,grant.id,tool,args):null;
   const response=await this.backend.fetch('/_mcp/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args,grant:context,effect_key:key})});
   const value=await response.json();if(!response.ok||!value.ok)throw fail(value.error?.code||'APP_REQUEST_FAILED');

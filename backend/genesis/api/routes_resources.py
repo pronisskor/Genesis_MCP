@@ -32,7 +32,9 @@ def clear_cache(request: Request, kind: Literal['memory', 'vram']) -> dict[str, 
                     return {'cleared': False}
                 gc.collect()
                 torch.cuda.synchronize()
+                reserved = torch.cuda.memory_reserved()
                 torch.cuda.empty_cache()
+                return {'cleared': torch.cuda.memory_reserved() < reserved}
         except Exception as error:
             logging.getLogger(__name__).exception('Cache cleanup failed: %s', kind)
             raise HTTPException(500, '캐시를 삭제하지 못했습니다. 다시 시도해 주세요.') from error

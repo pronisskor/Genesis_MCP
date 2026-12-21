@@ -28,22 +28,34 @@ let last:Status={currentVersion:app.getVersion(),state:'not_checked',availableVe
 export function getUpdateStatus(context?:Context):Status{return context?last:{...last,state:'development',canCheck:false}}
 export async function checkForUpdates(context?:Context):Promise<Status>{if(!context)return getUpdateStatus();try{last=await request('check') as Status}catch{last={...last,state:'failed'}}return last}
 export function hasUnresolvedTransaction(cache:string){const file=path.join(cache,'transaction.json');if(!fs.existsSync(file))return false;try{return !['applied','rolled_back','aborted_busy'].includes(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'' )).state)}catch{return true}}
-export async function applyBeforeStartup(_context:Context):Promise<'continue'|'exit'|'blocked'>{
+export async function applyBeforeStartup(_context:Context,showUpdate?:()=>Promise<void>):Promise<'continue'|'exit'|'blocked'>{
  const paths=mcpPaths(),cache=path.join(paths.root,'updates')
- if(hasUnresolvedTransaction(cache)){
+ const recovery=hasUnresolvedTransaction(cache)
+ const pending=path.join(cache,'pending.json')
+ if(!recovery&&!fs.existsSync(pending))return 'continue'
+ if(recovery){
   try{
    const journal=path.join(cache,'transaction.json'),row=JSON.parse(fs.readFileSync(journal,'utf8').replace(/^\uFEFF/,''))
-   const alive=(pid:number)=>{try{process.kill(pid,0);return true}catch{return false}}
+   const alive=(pid:number)=>{if(!Number.isSafeInteger(pid)||pid<=0)return false;try{process.kill(pid,0);return true}catch{return false}}
+   if(/^[a-f0-9]{32}$/.test(row.id)){
+    const ready=path.join(cache,'helpers',row.id+'.ready.json')
+    if(fs.existsSync(ready)){
+     const owner=JSON.parse(fs.readFileSync(ready,'utf8').replace(/^\uFEFF/,''))
+     if(owner.transaction_id===row.id&&alive(owner.helper_pid))return 'exit'
+    }
+   }
    if(alive(row.broker_pid))return 'blocked'
    const helper=path.resolve(row.helper),expected=path.join(cache,'helpers',row.helper_sha256+'.ps1')
    if(helper!==expected||fs.lstatSync(helper).isSymbolicLink()||createHash('sha256').update(fs.readFileSync(helper)).digest('hex')!==row.helper_sha256||path.resolve(row.target)!==paths.installationRoot||path.resolve(row.data_root)!==paths.root)return 'blocked'
+   await showUpdate?.()
    const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe')
    const child=spawn(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',helper,'-Journal',journal,'-Recover'],{windowsHide:true,stdio:'ignore'})
    const code=await new Promise<number|null>(resolve=>{child.once('exit',resolve);child.once('error',()=>resolve(1))});if(code!==0)return 'blocked'
    if(hasUnresolvedTransaction(cache))return 'blocked'
   }catch{return 'blocked'}
  }
- if(!fs.existsSync(path.join(cache,'pending.json')))return 'continue'
+ if(!fs.existsSync(pending))return 'continue'
+ if(!recovery)await showUpdate?.()
  try{const value=await request('apply');return value.action==='exit'?'exit':'continue'}catch(error){if(error instanceof Error&&error.message==='SERVICE_DRAINING')return 'continue';return 'blocked'}
 }
 export function registerUpdateSettings(window:BrowserWindow,context?:Context){const guard=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==window.webContents||event.senderFrame!==window.webContents.mainFrame)throw Error('앱에서 업데이트를 확인해 주세요.')};ipcMain.handle('genesis:update-status',async event=>{guard(event);if(context){try{last=await request('status') as Status}catch{}}return getUpdateStatus(context)});ipcMain.handle('genesis:check-updates',event=>{guard(event);return checkForUpdates(context)})}

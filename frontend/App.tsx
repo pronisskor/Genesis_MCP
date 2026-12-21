@@ -6,7 +6,8 @@ import {selectedImageReady,validImageDraft} from './lib/image-requests'
 import { t, uiText, UiError, errorText, useUiMessage, displayText } from './lib/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Home as HomeIcon, Settings as SettingsIcon, Plus, Image as ImageIcon, Film, X, ArrowLeft, ChevronRight, ListOrdered, Bot, Trash2, Expand, Scissors, Mic, Music2 } from 'lucide-react'
+import { flushSync } from 'react-dom'
+import { Home as HomeIcon, Settings as SettingsIcon, Plus, Image as ImageIcon, Film, X, ArrowLeft, ChevronRight, ListOrdered, Bot, Trash2, Expand, Scissors, Mic, Music2, LoaderCircle } from 'lucide-react'
 import { api, connect, markProjectDeleted, defaultVideo, defaultImage, type ProjectRecord, type Health, type VideoRequest, type ImageRequest, type QueueItem, type Theme, type UpscaleRequest, type MediaInfo } from './lib/client'
 import { loadPreferences, savePreferences, applyPreferences, watchSystemTheme } from './lib/preferences'
 import { useLanguage } from './lib/i18n'
@@ -65,6 +66,14 @@ function keepsGenerationQueue(item:QueueItem|null){
 
 }
 
+function waitForProjectLoadingPaint(){
+  if(document.hidden)return Promise.resolve()
+  return new Promise<void>(resolve=>{
+    const fallback=window.setTimeout(resolve,100)
+    window.requestAnimationFrame(()=>window.setTimeout(()=>{window.clearTimeout(fallback);resolve()},0))
+  })
+}
+
 function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   const language=useLanguage()
   const [prefs,setPrefs]=useState(initialPrefs)
@@ -74,6 +83,8 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   const [ready,setReady]=useState(false),[connected,setConnected]=useState(false),[fatal,setFatal]=useState(''),[projects,setProjects]=useState<ProjectRecord[]>([])
   const resources = useResources(ready)
   const [project,setProject]=useState<ProjectRecord|null>(null),[tab,selectLegacyTab]=useState<'image'|'video'|'upscale'|'cut'>('video')
+  const [openingProject,setOpeningProject]=useState<ProjectRecord|null>(null)
+  const projectOpenTicket=useRef(0)
   const [speechOpen,setSpeechOpen]=useState(false),[speechBusy,setSpeechBusy]=useState(false)
   const [mcpEditingOpen,setMcpEditingOpen]=useState(false)
   const [speechReady,setSpeechReady]=useState<boolean|null>(null)
@@ -181,6 +192,7 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   useEffect(()=>{if(!project||locked)return;const id=project.id,timer=setTimeout(()=>{void saveDrafts().catch(e=>{if(currentProjectId.current===id&&!deletedProjectIds.current.has(id))setNotice(errorText(e))})},500);return()=>clearTimeout(timer)},[saveDrafts,locked])
   function clearProjectWorkspace(expectedId:string|null){
     if((currentProjectId.current??null)!==expectedId)return false
+    ++projectOpenTicket.current;setOpeningProject(null)
     projectNavigator.leave()
     currentProjectId.current=undefined;currentVideo.current=null
     setProject(null);setVideo(null);setImage(null);setUpscale(null);setCut(null);setSources([])
@@ -215,9 +227,18 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
     }
   }
   async function openProject(p:ProjectRecord,persistCurrent=true,expectedSource?:string|null){
-    try{await projectNavigator.open(p,{persist:persistCurrent,save:saveDrafts,source:()=>currentProjectId.current??null,expectedSource,
-      normalize:fresh=>({video:projectVideoDraft(fresh,models),image:projectImageDraft(fresh),upscale:{...defaultUpscale(fresh.id),...fresh.requests.upscale},cut:{...defaultCut(fresh.id),...fresh.requests.cut}}),
-      apply:(fresh,drafts)=>{currentProjectId.current=fresh.id;setProject(fresh);setVideo(drafts.video as VideoRequest);setImage(drafts.image as ImageRequest);setUpscale(drafts.upscale as UpscaleRequest);setCut(drafts.cut as CutRequest);setNotice('');job.setError('')},error:e=>setNotice(errorText(e))})}catch(e){setNotice(errorText(e))}
+    const ticket=++projectOpenTicket.current
+    const current=()=>projectOpenTicket.current===ticket
+    const report=(error:unknown)=>{if(current())setNotice(errorText(error))}
+    flushSync(()=>setOpeningProject(p))
+    try{
+      await waitForProjectLoadingPaint()
+      if(!current()||deletedProjectIds.current.has(p.id))return
+      await projectNavigator.open(p,{persist:persistCurrent,save:saveDrafts,source:()=>currentProjectId.current??null,expectedSource,
+        normalize:fresh=>({video:projectVideoDraft(fresh,models),image:projectImageDraft(fresh),upscale:{...defaultUpscale(fresh.id),...fresh.requests.upscale},cut:{...defaultCut(fresh.id),...fresh.requests.cut}}),
+        apply:(fresh,drafts)=>{if(!current())return;currentProjectId.current=fresh.id;setProject(fresh);setVideo(drafts.video as VideoRequest);setImage(drafts.image as ImageRequest);setUpscale(drafts.upscale as UpscaleRequest);setCut(drafts.cut as CutRequest);setNotice('');job.setError('')},error:report})
+    }catch(error){report(error)}
+    finally{if(current())setOpeningProject(null)}
   }
   async function goHome(persistCurrent=true){
     setHomeFeature(null)
@@ -249,7 +270,7 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
       setProject(current=>current?renamed(current):current);setRenameTarget(null);setNotice('')
     }finally{setRenaming(false)}
   }
-  async function createProject(){try{await saveDrafts();const p=await api<ProjectRecord>('/projects',{name:name.trim()||'새 프로젝트'});setNewOpen(false);setName('');setProjects([p,...projects]);setProject(p);setVideo(projectVideoDraft(p,models));setImage(projectImageDraft(p));setUpscale(defaultUpscale(p.id));setCut(defaultCut(p.id));setNotice('');job.setError('')}catch(e){setNotice(errorText((e as Error)))}}
+  async function createProject(){try{await saveDrafts();const p=await api<ProjectRecord>('/projects',{name:name.trim()||'새 프로젝트'});++projectOpenTicket.current;setOpeningProject(null);projectNavigator.leave();setNewOpen(false);setName('');setProjects([p,...projects]);setProject(p);setVideo(projectVideoDraft(p,models));setImage(projectImageDraft(p));setUpscale(defaultUpscale(p.id));setCut(defaultCut(p.id));setNotice('');job.setError('')}catch(e){setNotice(errorText((e as Error)))}}
   async function importImage(file?:File){
     if(!project||!window.genesis)return null
     if(active||importing.current)throw new UiError("현재 작업이 끝난 뒤 사진을 넣어주세요.")
@@ -525,6 +546,8 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   if(!connected)return <div className="startup"><GenesisLogo/><h2>{fatal?t("시작할 수 없습니다"):t("Genesis를 준비하고 있습니다")}</h2><p>{fatal||t("잠시만 기다려주세요.")}</p></div>
   return <div className="app-shell"><SidebarPane><button className="brand" onClick={()=>void goHome()} disabled={locked}><GenesisLogo decorative/><span>{t("Genesis")}<small>{t("CREATIVE STUDIO")}</small></span></button><div className="sidebar-label">{t("WORKSPACE")}</div><button className={`nav-button ${!project?'current':''}`} disabled={locked} onClick={()=>void goHome()}><HomeIcon size={18}/>{t("홈")}</button><button className="nav-button" disabled={locked} onClick={openNewProject}><Plus size={18}/>{t("새 프로젝트")}</button><div className="sidebar-label projects-label">{t("PROJECTS")}</div><SidebarProjects projects={projects} activeId={project?.id} disabled={navigationLocked} onOpen={p=>void openProject(p)} onDelete={setDeleteTarget} onRename={setRenameTarget}/><button className="nav-button settings-nav" disabled={locked} onClick={()=>setSettingsOpen(true)}><SettingsIcon size={17}/>{t("설정")}</button><div className="local-badge"><i/>{t("내 컴퓨터에서 생성")}</div></SidebarPane>
     <main className="main-workspace" data-music-project={project?.id??""} data-speech={!!project&&speechOpen}><header className="app-header"><div className="breadcrumb">{project?<><button disabled={locked} aria-label={t("홈으로")} onClick={()=>void goHome()}><ArrowLeft size={16}/></button><span>{t("프로젝트")}</span><ChevronRight size={13}/><strong>{project.name}</strong><button className="icon-button project-delete-current" disabled={locked} aria-label={t("현재 프로젝트 삭제")} title={t("프로젝트 삭제")} onClick={()=>setDeleteTarget(project)}><Trash2 size={15}/></button></>:<><span>{t("나의 스튜디오")}</span><ChevronRight size={13}/><strong>{t("홈")}</strong></>}</div>{<div className="generation-tabs" onClickCapture={event=>{if(!(event.target as HTMLElement).closest('[data-mcp-edit-tab]'))setMcpEditingOpen(false)}}><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='image':homeFeature==='image')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('image')}><ImageIcon size={16}/>{t("이미지 생성")}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='video':homeFeature==='video')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('video')}><Film size={16}/>{t("비디오 생성")}</button><button className={(project?speechOpen:homeFeature==='voice')?'selected':''} aria-pressed={project?speechOpen:homeFeature==='voice'} disabled={navigationLocked} onClick={()=>chooseFeature('voice')}><Mic size={16}/>{language==='ko'?'음성 생성':'Speech generation'}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='upscale':homeFeature==='upscale')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('upscale')}><Expand size={16}/>{t("업스케일")}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='cut':homeFeature==='cut')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('cut')}><Scissors size={16}/>{t("컷 편집")}</button><button data-mcp-edit-tab className={(project?mcpEditingOpen:homeFeature==='hyperframes')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('hyperframes')}><Scissors size={16}/>편집</button>{!project&&<button className={homeFeature==='music'?'selected':''} onClick={()=>chooseFeature('music')}><Music2 size={16}/>노래 생성</button>}</div>}<span className="header-status"><span className="header-status-label" aria-hidden="true"><i/>{readyLabel}</span><ResourceStatus value={resources} readyLabel={readyLabel}/></span></header>
+      {openingProject&&<div className="project-opening-status" role="status"><LoaderCircle size={16} aria-hidden="true"/>
+        <strong>{language==='ko'?'프로젝트 로딩 중':'Loading project'}</strong><span title={openingProject.name}>{openingProject.name}</span></div>}
       <RequestNotice/>
       {ready&&<WorkflowMonitor projectId={project?.id??null} getUiContext={getUiContext} onJob={job.observe} onResults={workflow=>refreshWorkflowResults(workflow?.request_id).catch(value=>setNotice(errorText(value)))}/>}
       {operations.error&&<div className="operation-error" role="status">{t(operations.error)}<button className="text-button" onClick={operations.clearError}>{t("닫기")}</button></div>}

@@ -6,6 +6,7 @@
 .resource-monitor-toggle:hover,.resource-monitor-toggle:focus-visible{background:#f1f4fa}
 .resource-monitor-state{display:flex;align-items:center;justify-content:center;flex:0 0 6px;align-self:stretch}
 .resource-monitor-dot{display:block;flex:0 0 4px;width:4px;height:4px;border-radius:50%;background:#52b498}
+.resource-monitor-state[data-live=false] .resource-monitor-dot{background:#939caf}
 .resource-monitor-meters{position:absolute;inset:4px 5px 4px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr) 22px minmax(0,1fr) 22px;align-items:center;gap:8px;min-width:0;pointer-events:none}
 .resource-mini{display:flex;flex-direction:column;min-width:0;gap:2px;line-height:10px}
 .resource-mini-caption{display:flex;align-items:baseline;gap:3px;min-width:0;font-size:9px}
@@ -22,7 +23,8 @@
 .resource-monitor.is-folded .resource-monitor-toggle{gap:2px;padding-right:2px}
 .resource-cache-actions{display:flex;justify-content:flex-end;gap:4px}
 .resource-cache-button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:5px;background:#eef1f8;color:#5d6981;pointer-events:auto}
-.resource-cache-button:hover:not(:disabled){background:#e1e7f4}
+.resource-cache-button[aria-disabled=true]{cursor:wait}
+.resource-cache-button:hover:not([aria-disabled=true]){background:#e1e7f4}
 .resource-cache-message{color:inherit;font-size:10px;overflow-wrap:anywhere}
 .resource-cache-message:empty{display:none}
 .resource-monitor-details{position:absolute;right:0;top:calc(100% + 3px);display:flex;flex-direction:column;gap:10px;width:min(316px,calc(100vw - 32px));padding:16px;background:#fff;border:1px solid #dfe5ef;border-radius:10px;box-shadow:0 9px 28px #17213d24;color:#65718b;line-height:1.5;font-size:11px;white-space:normal;z-index:12}
@@ -45,5 +47,5 @@ html[data-theme=dark] .resource-monitor-details{background:#202739;border-color:
 html[data-theme=dark] .resource-monitor-heading,html[data-theme=dark] .resource-monitor-detail-row>b{color:#c5d1e8}
 html[data-theme=dark] .resource-monitor-detail-row,html[data-theme=dark] .resource-monitor-footnote{border-color:#354159}
 html[data-theme=dark] .resource-cache-button{background:#2a3349;color:#c1cbdf}
-html[data-theme=dark] .resource-cache-button:hover:not(:disabled){background:#37435b}
+html[data-theme=dark] .resource-cache-button:hover:not([aria-disabled=true]){background:#37435b}
 

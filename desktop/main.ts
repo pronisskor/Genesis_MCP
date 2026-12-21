@@ -25,25 +25,15 @@ let mainWindow: BrowserWindow | undefined
 const updater = updateContext()
 // Electron's lock is scoped to the installation, independently of project data.
 const identityRoot=app.isPackaged?path.dirname(app.getPath('exe')):app.getAppPath()
-app.setPath('userData',path.join(mcpLaunchRoots(identityRoot).root,'electron-gui'))
+const launchRoot=mcpLaunchRoots(identityRoot).root
+app.setPath('userData',path.join(launchRoot,'electron-gui'))
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.exit(0)
 if (primary) registerWindowActivation(app, () => mainWindow)
 app.whenReady().then(async () => {
   try {
     if (!primary) return
-    if (updater) {
-      const action = await applyBeforeStartup(updater)
-      if (action === 'exit') { app.exit(0); return }
-      if (action === 'blocked') {
-        dialog.showErrorBox('Genesis 업데이트 확인', '업데이트 파일 복구를 확인해 주세요. 설치별 GenesisUpdates 상태와 백업이 보존되어 있습니다.')
-        app.exit(1); return
-      }
-    }
-    if (await isolatedUpdateProbe()) return
-    const paths = mcpPaths()
-    app.setPath('userData', path.join(paths.root,'electron-gui'))
-    const preferences = readPreferences(paths.root)
+    const preferences = readPreferences(launchRoot)
     nativeTheme.themeSource = preferences.theme
     let theme = nativeTheme.shouldUseDarkColors ? 'dark' as const : 'light' as const
     const window = createWindow(theme)
@@ -51,8 +41,24 @@ app.whenReady().then(async () => {
     window.on('page-title-updated',event=>event.preventDefault())
     mainWindow = window
     window.once('closed', () => { if (mainWindow === window) mainWindow = undefined })
-    await showStartup(window, app.getAppPath(), theme, preferences.language)
+    const startup = (phase: 'preparing' | 'updating') => showStartup(window, app.getAppPath(), theme, preferences.language, phase)
+    await startup('preparing')
     if (quitting || window.isDestroyed()) return
+    if (updater) {
+      let showingUpdate = false
+      const action = await applyBeforeStartup(updater, async () => { await startup('updating'); showingUpdate = true })
+      if (action === 'exit') { app.exit(0); return }
+      if (quitting || window.isDestroyed()) return
+      if (action === 'blocked') {
+        await dialog.showMessageBox(window, {type:'error',title:'Genesis 업데이트 확인',
+          message:'업데이트를 적용하지 못했습니다. Genesis를 다시 실행해 주세요.'})
+        app.exit(1); return
+      }
+      if (showingUpdate) await startup('preparing')
+    }
+    if (quitting || window.isDestroyed()) return
+    if (await isolatedUpdateProbe()) return
+    const paths = mcpPaths()
     const connection = await backend.start(paths)
     if (quitting || window.isDestroyed()) return
     ipcMain.handle('genesis:connection', () => connection)

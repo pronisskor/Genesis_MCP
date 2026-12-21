@@ -1,6 +1,6 @@
 import type {AppPreferences} from './client'
 import {setLanguage} from './i18n'
-export const defaultPreferences:AppPreferences={language:'ko',theme:'light',zoom:100,notifications:{completed:true,failed:true,sound:false}}
+export const defaultPreferences:AppPreferences={language:'ko',theme:'dark',zoom:100,notifications:{completed:true,failed:true,sound:false}}
 export function applyPreferences(prefs:AppPreferences){
   setLanguage(prefs.language)
   const theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):prefs.theme

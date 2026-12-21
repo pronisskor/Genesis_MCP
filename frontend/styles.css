@@ -123,3 +123,9 @@ html[data-theme=dark] .app-shell>.pane-splitter:is(:hover,:focus-visible)>span{b
 
 .material-document-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted,#7283a2)}.material-document-tools>div{display:flex;gap:8px}.material-document-tools button[aria-pressed=true]{font-weight:700;text-decoration:underline}
 .ratio-menu .ratio-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.project-opening-status{display:flex;flex:0 0 auto;align-items:center;gap:8px;min-width:0;padding:8px 24px;background:color-mix(in srgb,currentColor 5%,transparent);border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);font-size:13px}
+.project-opening-status svg{flex:none;animation:project-opening-spin .9s linear infinite}
+.project-opening-status strong{flex:none;font-weight:600}
+.project-opening-status span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes project-opening-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.project-opening-status svg{animation:none}}

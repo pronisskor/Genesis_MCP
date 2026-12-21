@@ -59,6 +59,29 @@ class McpAdapterTests(unittest.TestCase):
     def image_args(self,key='generate-one',project=None):
         return dict(project_id=project or self.a.id,request_key=key,kind='image',request={'prompt':'  CPU fixture\n그대로  ','width':256,'height':256})
 
+    def test_all_scope_includes_future_projects_without_granting_creation(self):
+        grant = {**self.grant, 'project_scope': 'all', 'projects': [], 'allow_create': False}
+        self.assertEqual(self.call('genesis_projects', {'action': 'list'}, grant)['total'], 2)
+
+        future = self.app.state.projects.create('Created after authorization')
+        listed = self.call('genesis_projects', {'action': 'list', 'limit': 2}, grant)
+        self.assertEqual((listed['total'], listed['next_offset']), (3, 2))
+        details = self.call('genesis_projects', {'action': 'get', 'project_id': future.id}, grant)
+        self.assertEqual(details['project_id'], future.id)
+        self.call('genesis_queue', {'action': 'add', 'project_id': future.id, 'request_key': 'future-queue',
+                                    'entry': {'kind': 'image', 'request': self.image_args()['request']}}, grant)
+        self.assertEqual(self.call('genesis_queue', {'action': 'list', 'project_id': future.id}, grant)['total'], 1)
+
+        with self.assertRaisesRegex(McpError, 'PERMISSION_DENIED'):
+            self.call('genesis_projects', {'action': 'get', 'project_id': future.id})
+        with self.assertRaisesRegex(McpError, 'PERMISSION_DENIED'):
+            self.call('genesis_projects', {'action': 'create', 'name': 'No creation permission',
+                                            'request_key': 'new-project'}, grant)
+        with self.assertRaisesRegex(McpError, 'PERMISSION_DENIED'):
+            self.call('genesis_projects', {'action': 'get', 'project_id': 'app-agent-workspace'}, grant)
+        with self.assertRaisesRegex(McpError, 'NOT_FOUND'):
+            self.call('genesis_projects', {'action': 'get', 'project_id': 'missing-project'}, grant)
+
     def test_installed_features_are_separate_from_hardware_fit_and_missing_returns_needs_setup(self):
         value=self.call('genesis_status',{})
         self.assertFalse(value['hardware_fit']['measured']);self.assertEqual(value['hardware_fit']['target_vram_gb'],8)

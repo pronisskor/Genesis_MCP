@@ -22,34 +22,42 @@ export function publicData(value,field=''){
  if(typeof value==='string'&&(/^(?:[a-z]:[\\/]|\\\\|\/)/i.test(value)||/https?:\/\/[^\s]+[?&]token=/i.test(value)))return '[앱 내부 위치]';
  return value;
 }
-const grantInput=z.strictObject({name:z.string().min(1).max(120),projects:z.array(id).max(1000),rights:z.array(z.enum(RIGHTS)).max(RIGHTS.length),features:z.array(z.enum(FEATURES)).max(FEATURES.length),setup_features:z.array(setupFeature).max(20).default([]),allow_create:z.boolean().default(false),import_roots:z.array(z.strictObject({id,path:z.string().min(1).max(1000)})).max(20).default([])});
+const grantInput=z.strictObject({name:z.string().min(1).max(120),projects:z.array(id).max(1000),project_scope:z.enum(['selected','all']).default('selected'),rights:z.array(z.enum(RIGHTS)).max(RIGHTS.length),features:z.array(z.enum(FEATURES)).max(FEATURES.length),setup_features:z.array(setupFeature).max(20).default([]),allow_create:z.boolean().default(false),import_roots:z.array(z.strictObject({id,path:z.string().min(1).max(1000)})).max(20).default([])});
 const tokenHash=value=>crypto.createHash('sha256').update(value).digest('hex');
 export class GrantStore{
  constructor(paths){this.paths=paths;this.file=path.join(paths.privateRoot,'grants.json');secureDirectory(paths.privateRoot);this.rows=fs.existsSync(this.file)?JSON.parse(fs.readFileSync(unlinked(this.file),'utf8')):{};}
  save(){writePrivate(this.file,this.rows);}
  create(input){
   const value=grantInput.parse(input);
+  if(value.project_scope==='all')value.projects=[];
   if(new Set(value.import_roots.map(root=>root.id)).size!==value.import_roots.length)throw fail('INVALID_INPUT');
   for(const root of value.import_roots){root.path=fs.realpathSync.native(unlinked(path.resolve(root.path)));if(!fs.statSync(root.path).isDirectory())throw fail('INVALID_INPUT');}
   const identity=crypto.randomUUID().replaceAll('-',''),token=secret();
   this.rows[identity]={...value,id:identity,installation_id:this.paths.id,token_hash:tokenHash(token),revoked:false,created_at:new Date().toISOString()};this.save();
   return {...this.summary(this.rows[identity]),grant_token:token};
  }
- summary(row){const {token_hash,import_roots,...value}=row;return {...value,import_roots:import_roots.map(root=>({id:root.id,name:path.basename(root.path)}))};}
+ summary(row){const {token_hash,import_roots,...value}=row;return {...value,project_scope:row.project_scope??'selected',import_roots:import_roots.map(root=>({id:root.id,name:path.basename(root.path)}))};}
  list(){return Object.values(this.rows).map(row=>this.summary(row));}
+ allowAllProjects(identity){
+  const row=this.get(identity),updated={...row,project_scope:'all',projects:[]};
+  this.rows[identity]=updated;
+  try{this.save();}catch(error){this.rows[identity]=row;throw error;}
+  return this.summary(updated);
+ }
  revoke(identity){const row=this.rows[identity];if(!row)throw fail('PERMISSION_DENIED');row.revoked=true;row.revoked_at=new Date().toISOString();this.save();return {revoked:true};}
  authenticate(identity,token){const row=this.rows[identity];if(!row||row.revoked||row.installation_id!==this.paths.id||typeof token!=='string'||!sameSecret(tokenHash(token),row.token_hash))throw fail('PERMISSION_DENIED');return row.id;}
  get(identity){const row=this.rows[identity];if(!row||row.revoked)throw fail('PERMISSION_DENIED');return row;}
  authorize(identity,tool,args){
   if(tool==='genesis_status'&&!identity)return null;
   const grant=this.get(identity),needs=requirement(tool,args);
-  if(!grant.rights.includes(needs.right)||needs.feature&&!grant.features.includes(needs.feature)||needs.projects.some(project=>!grant.projects.includes(project)))throw fail('PERMISSION_DENIED');
+  if(!grant.rights.includes(needs.right)||needs.feature&&!grant.features.includes(needs.feature))throw fail('PERMISSION_DENIED');
+  if(needs.projects.some(project=>project==='app-agent-workspace'||grant.project_scope!=='all'&&!grant.projects.includes(project)))throw fail('PERMISSION_DENIED');
   if(tool==='genesis_projects'&&args.action==='create'&&!grant.allow_create)throw fail('PERMISSION_DENIED');
   if(tool==='genesis_setup'&&needs.mutating&&!grant.setup_features.includes(args.feature))throw fail('PERMISSION_DENIED');
   if(tool==='genesis_queue'&&args.action==='start'&&!grant.features.some(feature=>['video','image','upscale','cut'].includes(feature)))throw fail('PERMISSION_DENIED');
   return grant;
  }
- addCreatedProject(identity,project){id.parse(project);const grant=this.get(identity);if(!grant.allow_create)throw fail('PERMISSION_DENIED');if(!grant.projects.includes(project)){grant.projects.push(project);this.save();}}
+ addCreatedProject(identity,project){id.parse(project);const grant=this.get(identity);if(!grant.allow_create)throw fail('PERMISSION_DENIED');if(grant.project_scope!=='all'&&!grant.projects.includes(project)){grant.projects.push(project);this.save();}}
 }
 export function effectKey(installation,grant,tool,args){
  return crypto.createHash('sha256').update(JSON.stringify([installation,grant,args.project_id||'installation',args.request_key])).digest('hex');

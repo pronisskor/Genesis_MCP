@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import threading
 from contextlib import contextmanager
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 TOOLS = {
@@ -31,6 +32,7 @@ class HostGrant(BaseModel):
     installation_id: str = Field(pattern=r'^[a-f0-9]{24}$')
     grant_id: str = Field(pattern=r'^[a-f0-9]{32}$')
     projects: list[str] = Field(max_length=1000)
+    project_scope: Literal['selected', 'all'] = 'selected'
     rights: list[str] = Field(max_length=6)
     features: list[str] = Field(max_length=7)
     setup_features: list[str] = Field(default_factory=list, max_length=20)
@@ -100,7 +102,20 @@ class McpDispatch:
         right, feature = requirements(tool, args)
         if right not in grant.rights or feature and feature not in grant.features: raise McpError('PERMISSION_DENIED')
         for project in (args.get('project_id'), args.get('target_project_id')):
-            if project is not None and (project not in grant.projects or project == 'app-agent-workspace'): raise McpError('PERMISSION_DENIED')
+            if project is None:
+                continue
+            if not isinstance(project, str) or project == 'app-agent-workspace':
+                raise McpError('PERMISSION_DENIED')
+            if grant.project_scope == 'selected':
+                if project not in grant.projects:
+                    raise McpError('PERMISSION_DENIED')
+            else:
+                try:
+                    manifest = self.app.state.projects.directory(project) / 'project.json'
+                except ValueError:
+                    raise McpError('PERMISSION_DENIED') from None
+                if not manifest.is_file():
+                    raise McpError('NOT_FOUND')
         if tool == 'genesis_projects' and args.get('action') == 'create' and not grant.allow_create: raise McpError('PERMISSION_DENIED')
         if tool == 'genesis_setup' and right == 'install' and args.get('feature') not in grant.setup_features: raise McpError('PERMISSION_DENIED')
         if right != 'read' and (not call.effect_key or not isinstance(args.get('request_key'), str)): raise McpError('INVALID_INPUT')

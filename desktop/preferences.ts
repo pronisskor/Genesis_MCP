@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
+import {isTheme} from './appearance.js'
 
 export interface AppPreferences {
   language:'ko'|'en'
@@ -8,7 +9,7 @@ export interface AppPreferences {
   zoom:number
   notifications:{completed:boolean;failed:boolean;sound:boolean}
 }
-const defaults:AppPreferences={language:'ko',theme:'light',zoom:100,notifications:{completed:true,failed:true,sound:false}}
+const defaults:AppPreferences={language:'ko',theme:'dark',zoom:100,notifications:{completed:true,failed:true,sound:false}}
 function valid(value:unknown):value is AppPreferences {
   if(!value||typeof value!=='object'||Array.isArray(value))return false
   const v=value as AppPreferences,n=v.notifications
@@ -23,7 +24,7 @@ export function readPreferences(root:string):AppPreferences {
     if(valid(saved))return saved
   }catch(error){if(!(error instanceof SyntaxError)&& (error as NodeJS.ErrnoException).code!=='ENOENT')throw error}
   let theme=defaults.theme
-  try{const legacy=JSON.parse(fs.readFileSync(path.join(root,'appearance.json'),'utf8'));if(legacy?.theme==='dark')theme='dark'}catch{/* Keep legacy file untouched. */}
+  try{const legacy=JSON.parse(fs.readFileSync(path.join(root,'appearance.json'),'utf8'));if(isTheme(legacy?.theme))theme=legacy.theme}catch{/* Keep legacy file untouched. */}
   return {...defaults,theme,notifications:{...defaults.notifications}}
 }
 export function writePreferences(root:string,patch:unknown):AppPreferences {
