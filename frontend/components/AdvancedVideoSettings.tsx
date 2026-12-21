@@ -121,7 +121,7 @@ export function AdvancedVideoSettings({ value, plan, project, onApply, onClose,c
       <div className="setting-row"><label htmlFor="strength">{t("사진 반영 강도")}</label><div className="slider-row"><input id="strength" type="range" min="0" max="1" step="0.05" value={draft.image_condition_strength} onChange={e => setDraft({ ...draft,image_condition_strength:Number(e.target.value) })}/><span>{draft.image_condition_strength.toFixed(2)}</span></div></div>
       </>}<div className="setting-row"><label htmlFor="seed">{t("Seed")}</label><input id="seed" type="number" min="0" step="1" value={draft.seed} onChange={e => setDraft({ ...draft,seed:Number(e.target.value) })}/></div>
     </div>
-    {invalidPreset&&<p className="error-text" role="alert">{t('{0} 레퍼런스 크기는 128~2048 사이의 32픽셀 단위로 입력하세요.',{0:invalidPreset})}</p>}
+    {invalidPreset&&<p className="error-text" role="alert">{t('{0} 레퍼런스 크기를 다시 선택하세요.',{0:invalidPreset})}</p>}
     {applyError&&<p className="error-text" role="alert">{applyError}</p>}
     <footer className="modal-footer"><button className="secondary" disabled={saving} onClick={onClose}>{t("취소")}</button><button className="primary" disabled={saving||!!invalidPreset||!currentPreview||!valid||!durationValid||!upscaleValid||!!error||!Number.isSafeInteger(draft.seed)||draft.seed<0} onClick={()=>void apply()}>{t("적용")}</button></footer>
   </section></div>

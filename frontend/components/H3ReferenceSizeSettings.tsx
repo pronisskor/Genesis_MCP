@@ -15,9 +15,15 @@ const sizeLabels:Record<SizeKind,string>={
   general:'일반 사진의 짧은 변', character:'캐릭터 시트의 최대 한 변',
   background:'배경 사진의 짧은 변', prop:'소품 사진의 짧은 변',
 }
+const minimumPixels=128
+const maximumPixels=2048
+const dropdownStep=96
+const pixelOptions=Array.from({length:(maximumPixels-minimumPixels)/dropdownStep+1},
+  (_,index)=>minimumPixels+index*dropdownStep)
+
 const validPixels=(text:string)=>{
   const value=Number(text)
-  return text===''||(/^\d+$/.test(text)&&value>=128&&value<=2048&&value%32===0)
+  return text===''||(/^\d+$/.test(text)&&value>=minimumPixels&&value<=maximumPixels&&value%32===0)
 }
 
 export type ReferenceSizeInputs=Record<string,string>
@@ -48,21 +54,21 @@ export function H3ReferenceSizeSettings({value,plan,project,inputs,onInput,chang
 
   return <div className="advanced-section h3-reference-sizing">
     <h3>{t('레퍼런스 사진 크기')}</h3>
-    <p className="hint">{t('입력칸을 비우면 선택한 해상도에 맞춰 자동으로 줄입니다. 원본 사진의 비율을 유지합니다.')}</p>
+    <p className="hint">{t('크기는 96 px 간격으로 선택할 수 있습니다. 자동을 선택하면 해상도에 맞춰 사진을 줄입니다.')}</p>
     {kinds.map(kind=>{
       const key=preset+'/'+kind
       const automatic=plan?.h3_reference_auto?.[kind]
-      const text=inputs[key]??''
+      const selected=inputs[key]??''
+      const saved=value.h3_reference_size_overrides?.[preset]?.[kind]
       return <div className="setting-row" key={kind}>
         <label htmlFor={'h3-reference-size-'+kind}>{t(sizeLabels[kind])}</label>
-        <div className="h3-reference-size-input">
-          <input id={'h3-reference-size-'+kind} type="text" inputMode="numeric" value={text} maxLength={4}
-            disabled={disabled} aria-invalid={!validPixels(text)}
-            placeholder={automatic===undefined?t('자동'):t('자동 · {0} px',{0:automatic})}
-            onChange={event=>onInput(key,event.currentTarget.value.trim())}/>
-          {text!==''&&<button type="button" className="text-button" disabled={disabled}
-            onClick={()=>onInput(key,'')}>{t('자동')}</button>}
-        </div>
+        <select id={'h3-reference-size-'+kind} className="h3-reference-size-select" value={selected}
+          disabled={disabled} aria-invalid={!validPixels(selected)} onChange={event=>onInput(key,event.currentTarget.value)}>
+          <option value="">{automatic===undefined?t('자동'):t('자동 · {0} px',{0:automatic})}</option>
+          {saved!=null&&validPixels(String(saved))&&!pixelOptions.includes(saved)&&
+            <option value={saved}>{t('기존 설정 · {0} px',{0:saved})}</option>}
+          {pixelOptions.map(pixels=><option key={pixels} value={pixels}>{pixels} px</option>)}
+        </select>
       </div>
     })}
     <p className="hint">{t('CHAR_, BG_, PROP_ 표식은 해당 설정을 사용합니다. 표식과 종류가 지정되지 않은 사진은 일반 크기를 사용합니다.')}</p>
