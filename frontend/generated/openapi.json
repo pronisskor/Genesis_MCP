@@ -9614,20 +9614,6 @@
       },
       "H3ReferenceSizeOverride": {
         "properties": {
-          "general": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "multipleOf": 32,
-                "maximum": 2048,
-                "minimum": 128
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "General"
-          },
           "character": {
             "anyOf": [
               {
@@ -9669,6 +9655,20 @@
               }
             ],
             "title": "Prop"
+          },
+          "auto_offset": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "multipleOf": 96,
+                "maximum": 1920,
+                "minimum": -1920
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Offset"
           }
         },
         "additionalProperties": false,
@@ -9677,10 +9677,6 @@
       },
       "H3ReferenceAutomaticSizes": {
         "properties": {
-          "general": {
-            "type": "integer",
-            "title": "General"
-          },
           "character": {
             "type": "integer",
             "title": "Character"
@@ -9696,7 +9692,6 @@
         },
         "type": "object",
         "required": [
-          "general",
           "character",
           "background",
           "prop"

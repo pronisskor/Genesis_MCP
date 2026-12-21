@@ -2,7 +2,7 @@ import {BrowserWindow,clipboard,ipcMain} from 'electron'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import type {Connection} from './backend-process.js'
-import {resultPromptHtml,type ResultPrompt} from './result-prompt-html.js'
+import {resultPromptHtml,resultPromptTitle,type ResultPrompt} from './result-prompt-html.js'
 
 export function registerResultPrompt(parent:BrowserWindow,connection:Connection){
   const windows=new Map<string,BrowserWindow>(),opening=new Map<string,Promise<void>>()
@@ -26,11 +26,11 @@ export function registerResultPrompt(parent:BrowserWindow,connection:Connection)
     const pending=opening.get(key);if(pending)return pending
     const operation=(async()=>{
       const response=await fetch(`${connection.baseUrl}/projects/${projectId}/results/${resultId}/prompt`,{headers:{'X-Genesis-Token':connection.token},signal:AbortSignal.timeout(15000)})
-      if(!response.ok)throw Error(language==='en'?'Could not load the saved prompt. Please try again.':'생성 당시 프롬프트를 불러오지 못했습니다. 다시 시도하세요.')
+      if(!response.ok)throw Error(language==='en'?'Could not load the saved generation record. Please try again.':'결과에 저장된 기록을 불러오지 못했습니다. 다시 시도하세요.')
       const value=await response.json() as ResultPrompt
       if(parent.isDestroyed())return
       const window=new BrowserWindow({parent,show:false,width:760,height:680,minWidth:420,minHeight:360,
-        title:language==='en'?'Generation prompt':'생성 프롬프트',autoHideMenuBar:true,
+        title:resultPromptTitle(value,language as 'ko'|'en'),autoHideMenuBar:true,
         backgroundColor:theme==='dark'?'#171b26':'#f7f8fc',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false,
           preload:path.join(path.dirname(fileURLToPath(import.meta.url)),'preload.cjs'),additionalArguments:['--genesis-result-prompt']}})
       windows.set(key,window);window.setMenu(null)

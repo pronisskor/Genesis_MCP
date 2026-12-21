@@ -11,7 +11,7 @@ def nonblank_prompt(value):
 
 RATIO = Literal["1:1", "2:1", "3:2", "4:3", "5:4", "16:9", "1:2", "2:3", "3:4", "4:5", "9:16"]
 VideoPreset = Literal["540p", "720p", "1080p"]
-H3ReferenceRole = Literal["auto", "scene", "character", "face", "prop"]
+H3ReferenceRole = Literal["scene", "character", "prop"]
 H3ReferenceTag = Literal["CHAR", "BG", "PROP"]
 DEFAULT_NEGATIVE_PROMPT = "blurry, out of focus, overexposed, underexposed, low contrast, washed out colors, excessive noise, grainy texture, poor lighting, flickering, motion blur, distorted proportions, unnatural skin tones, deformed facial features, asymmetrical face, missing facial features, extra limbs, disfigured hands, wrong hand count, artifacts around text, inconsistent perspective, camera shake, incorrect depth of field"
 
@@ -31,10 +31,19 @@ H3ReferencePixels = Annotated[int, Field(strict=True, ge=128, le=2048, multiple_
 
 class H3ReferenceSizeOverride(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    general: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
     character: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
     background: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
     prop: H3ReferencePixels | None = Field(default=None, exclude_if=lambda value: value is None)
+    auto_offset: int | None = Field(default=None, strict=True, ge=-1920, le=1920, multiple_of=96,
+                                    exclude_if=lambda value: not value)
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_retired_general_size(cls, data):
+        # Older drafts and queued requests can still contain this field.
+        if isinstance(data, dict) and "general" in data:
+            return {key: value for key, value in data.items() if key != "general"}
+        return data
 
 
 class VideoRequest(BaseModel):

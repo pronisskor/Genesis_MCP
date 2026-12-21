@@ -3555,19 +3555,17 @@ export interface components {
         };
         /** H3ReferenceSizeOverride */
         H3ReferenceSizeOverride: {
-            /** General */
-            general?: number | null;
             /** Character */
             character?: number | null;
             /** Background */
             background?: number | null;
             /** Prop */
             prop?: number | null;
+            /** Auto Offset */
+            auto_offset?: number | null;
         };
         /** H3ReferenceAutomaticSizes */
         H3ReferenceAutomaticSizes: {
-            /** General */
-            general: number;
             /** Character */
             character: number;
             /** Background */

@@ -6,11 +6,11 @@ const sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest
 function copy(source,target,filter=()=>true){fs.mkdirSync(path.dirname(target),{recursive:true});fs.cpSync(source,target,{recursive:true,dereference:false,filter:(file)=>{assert(!fs.lstatSync(file).isSymbolicLink(),'Linked build input');return filter(file)}})}
 function inventory(folder,prefix=''){const result={};for(const row of fs.readdirSync(folder,{withFileTypes:true})){const name=prefix+row.name,file=path.join(folder,row.name);if(row.isDirectory())Object.assign(result,inventory(file,name+'/'));else result[name]=sha(file);}return result;}
 const productVersion=JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version;
-async function pack({version=productVersion,directory=path.join(ROOT,'build/mcp-release',Date.now()+''),compile=true,validationFeed}={}){
+async function pack({version=productVersion,directory=path.join(ROOT,'build/mcp-release',Date.now()+''),compile=true,validationFeed,electronBase}={}){
  if(fs.existsSync(directory))throw Error('Immutable packaging output exists');fs.mkdirSync(directory,{recursive:true});const tools=toolchain();if(compile){await buildDesktop({prepare:false});await buildFrontend();}
  const source=path.join(directory,'asar-source'),product=path.join(directory,'program'),app=path.join(product,'app'),resources=path.join(app,'resources');fs.mkdirSync(resources,{recursive:true});
  const approvedBase=path.resolve(ROOT,'../Genesis_newPY/build/result-identity-release/20261215.1797342957974/distribution/app');
- const base=fs.existsSync(approvedBase)?approvedBase:path.dirname(tools.require('electron'));assert.equal(tools.require('electron/package.json').version,'41.0.2');
+ const base=electronBase??(fs.existsSync(approvedBase)?approvedBase:path.dirname(tools.require('electron')));assert.equal(tools.require('electron/package.json').version,'41.0.2');
  for(const name of fs.readdirSync(base)){if(['resources','startup.json','installation.json','h3-models.json'].includes(name))continue;copy(path.join(base,name),path.join(app,name==='electron.exe'?'Genesis.exe':name));}
  for(const folder of ['dist','build/desktop'])copy(path.join(ROOT,folder),path.join(source,folder));
  fs.writeFileSync(path.join(source,'package.json'),JSON.stringify({name:'genesis-mcp',version,type:'module',main:'build/desktop/entry.cjs'}));

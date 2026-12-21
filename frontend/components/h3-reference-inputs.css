@@ -55,6 +55,17 @@
   width: 10rem;
   max-width: 50%;
 }
+.h3-reference-size-adjust {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.h3-reference-size-adjust output {
+  min-width: 5em;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .h3-reference-role label {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -78,9 +78,10 @@ class H3Service:
                 if continuing:
                     shutil.copy2(source, copied)
                 else:
-                    role = reference_role(input_metadata.get(reference, {}), source.name)
+                    photo = input_metadata.get(reference, {})
+                    role = reference_role(photo, source.name)
                     copied, detail = prepare_reference(source, copied, role, sizes)
-                    details.append(detail)
+                    details.append({**detail, 'name': photo.get('name') or source.name})
                 copied_refs.append(copied)
             audio_references = []
             if audio_ids := getattr(request, 'h3_audio_reference_ids', ()):
@@ -106,6 +107,7 @@ class H3Service:
             metadata["resolution"] = resolution.model_dump()
             if details:
                 metadata["h3_reference_sizes"] = details
+                metadata["h3_reference_size_limits"] = sizes
             metadata["comfy_prompt_id"] = prompt_id
             metadata["runtime"] = _load(self.root, "runtime_identity").runtime_metadata(self.root, self.runtime)
             (run_dir / "graph.json").write_text(json.dumps(graph, indent=2, ensure_ascii=False), encoding="utf-8")

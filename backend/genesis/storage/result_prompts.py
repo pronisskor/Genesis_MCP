@@ -1,4 +1,4 @@
-"""Read the submitted prompt for one published result, never the current draft."""
+"""Read the saved prompt and requested video details for one published result."""
 from pathlib import PureWindowsPath
 
 
@@ -10,7 +10,7 @@ def string_field(value, names, *, nonblank=False):
     return None
 
 
-def result_prompt(projects, ledger, project_id, result_id):
+def result_prompt(projects, ledger, project_id, result_id, *, include_generation=False):
     project=projects.get(project_id)
     result=next((value for value in project.results if value.id==result_id),None)
     if result is None:raise KeyError(result_id)
@@ -31,6 +31,11 @@ def result_prompt(projects, ledger, project_id, result_id):
     if prompt is None:origin='missing'
     negative=string_field(result.metadata,['negativePrompt','negative_prompt'])
     if negative is None:negative=string_field(submitted,['negative_prompt'])
-    return {'result_id':result.id,'job_id':result.job_id,'filename':PureWindowsPath(result.path).name,
-            'prompt':prompt,'negative_prompt':negative,'prompt_source':origin,
-            'continued':result.metadata.get('operation')=='continue'}
+    payload = {'result_id':result.id,'job_id':result.job_id,'filename':PureWindowsPath(result.path).name,
+               'prompt':prompt,'negative_prompt':negative,'prompt_source':origin,
+               'continued':result.metadata.get('operation')=='continue'}
+    if include_generation and result.media_type.startswith('video/'):
+        from genesis.storage.result_generation import video_generation_settings
+
+        payload['generation'] = video_generation_settings(result.metadata, submitted or {}, project.input_metadata)
+    return payload

@@ -9,7 +9,8 @@ from genesis.contracts.requests import H3ReferenceRole, H3ReferenceTag, VideoPre
 from genesis.resolution import PRESETS, ResolutionPlan
 
 
-CHARACTER_EDGE = {"540p": 384, "720p": 512, "1080p": 640}
+CHARACTER_SHORT_EDGE = {"540p": 384, "720p": 512, "1080p": 640}
+PROP_SHORT_EDGE = {"540p": 224, "720p": 224, "1080p": 320}
 ROLE_METADATA = "h3_reference_role"
 TAG_ROLES: dict[str, H3ReferenceRole] = {"CHAR": "character", "BG": "scene", "PROP": "prop"}
 
@@ -26,15 +27,19 @@ def tagged_name(name: str, tag: H3ReferenceTag) -> str:
 
 
 def reference_role(metadata: dict[str, str], filename: str = "") -> H3ReferenceRole:
-    return tagged_role(metadata.get("name", filename)) or metadata.get(ROLE_METADATA, "auto")
+    role = tagged_role(metadata.get("name", filename)) or metadata.get(ROLE_METADATA)
+    return role if role == "scene" or role == "character" else "prop"
 
 
 def automatic_sizes(preset: VideoPreset, stage_short: int) -> dict[str, int]:
     preset_short = min(PRESETS[preset]) // 2
-    general = min(2048, max(128, stage_short + 32))
-    character = math.ceil(CHARACTER_EDGE[preset] * stage_short / (preset_short * 32)) * 32
-    return {"general": general, "character": min(2048, max(general, character)),
-            "background": general, "prop": general}
+    short_edge = min(2048, max(128, stage_short + 32))
+    character = math.ceil(CHARACTER_SHORT_EDGE[preset] * stage_short / (preset_short * 32)) * 32
+    return {
+        "character": min(2048, max(short_edge, character)),
+        "background": short_edge,
+        "prop": PROP_SHORT_EDGE[preset],
+    }
 
 
 def reference_boxes(plan: ResolutionPlan, request) -> dict[str, int]:
@@ -42,16 +47,16 @@ def reference_boxes(plan: ResolutionPlan, request) -> dict[str, int]:
     sizes = automatic_sizes(preset, min(plan.stage1_width, plan.stage1_height))
     override = getattr(request, "h3_reference_size_overrides", {}).get(preset)
     if override:
-        sizes.update(override.model_dump())
+        offset = override.auto_offset or 0
+        sizes = {kind: min(2048, max(128, pixels + offset)) for kind, pixels in sizes.items()}
+        sizes.update(override.model_dump(exclude={"auto_offset"}))
     return sizes
 
 
 def reference_dimensions(width: int, height: int, role: H3ReferenceRole,
                          boxes: dict[str, int]) -> tuple[int, int]:
-    group = {"character": "character", "scene": "background", "prop": "prop"}.get(role, "general")
-    short_limit = boxes[group]
-    long_limit = short_limit if group == "character" else 2 * short_limit
-    scale = min(1.0, short_limit / min(width, height), long_limit / max(width, height))
+    short_limit = boxes["background" if role == "scene" else role]
+    scale = min(1.0, short_limit / min(width, height), 2 * short_limit / max(width, height))
     return max(1, round(width * scale)), max(1, round(height * scale))
 
 

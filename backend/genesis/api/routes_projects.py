@@ -188,6 +188,7 @@ def result_file(request: Request, project_id: str, result_id: str):
 def read_result_prompt(request: Request, project_id: str, result_id: str):
     from genesis.storage.result_prompts import result_prompt
     try:
-        return result_prompt(request.app.state.projects,request.app.state.jobs.ledger,project_id,result_id)
+        return result_prompt(request.app.state.projects,request.app.state.jobs.ledger,project_id,result_id,
+                             include_generation=True)
     except (KeyError,FileNotFoundError):
         raise HTTPException(404,'프롬프트를 확인할 결과를 찾을 수 없습니다.') from None

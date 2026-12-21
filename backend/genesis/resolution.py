@@ -11,7 +11,6 @@ PREFERRED = (512,720,768,1024,1088,1536,1920)
 
 
 class H3ReferenceAutomaticSizes(BaseModel):
-    general: int
     character: int
     background: int
     prop: int
