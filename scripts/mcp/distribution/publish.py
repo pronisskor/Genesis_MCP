@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
@@ -105,10 +106,20 @@ def anonymous_asset(asset):
         time.sleep(2 * (attempt + 1))
 
 
+def program_release_notes(body, tag):
+    section = re.search(r'^## MCP 사용 변경[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)', body, re.MULTILINE | re.DOTALL)
+    if not section or not section[1].strip():
+        raise ValueError('RELEASE_NOTES.md에 비어 있지 않은 "## MCP 사용 변경" 항목을 작성하세요. RELEASING.md를 확인하세요.')
+    guide = f'https://github.com/{REPOSITORY}/blob/{tag}/docs/mcp/client-setup.md'
+    return body.rstrip() + f'\n\n[이 버전의 MCP 사용 안내]({guide})\n'
+
+
 def publish(token, tag, commit, title, body, files, *, component=False):
     expected = {file.name: (file, digest(file)) for file in files}
     releases = api('GET', REPO_API + '/releases?per_page=100', token)
     release = next((item for item in releases if item['tag_name'] == tag), None)
+    if not component and (release is None or release['draft']):
+        body = program_release_notes(body, tag)
     if release is None:
         release = api('POST', REPO_API + '/releases', token, {
             'tag_name': tag, 'target_commitish': commit, 'name': title, 'body': body,
@@ -125,7 +136,10 @@ def publish(token, tag, commit, title, body, files, *, component=False):
             future.result()
     route = REPO_API + '/releases/' + str(release['id'])
     if release['draft']:
-        release = api('PATCH', route, token, {'draft': False, 'make_latest': 'false' if component else 'true'})
+        changes = {'draft': False, 'make_latest': 'false' if component else 'true'}
+        if not component:
+            changes['body'] = body
+        release = api('PATCH', route, token, changes)
     public = api('GET', REPO_API + '/releases/tags/' + tag)
     assert not public['draft'] and public['prerelease'] == component
     assets = {a['name']: a for a in public['assets']}
@@ -244,3 +258,5 @@ if __name__ == '__main__':
     except HTTPError as error:
         print('GITHUB_HTTP_ERROR', error.code, flush=True)
         raise SystemExit(1)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None

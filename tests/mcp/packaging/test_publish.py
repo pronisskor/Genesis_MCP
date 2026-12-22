@@ -95,6 +95,41 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(api.call_count, 2)
         sleep.assert_called_once_with(1)
 
+    def test_new_program_release_requires_usage_notes_before_creating_draft(self):
+        tag = f'v{self.version}'
+        for notes in ('Release notes fixture', '## MCP 사용 변경\n\n## 기타\n- 다른 변경'):
+            with self.subTest(notes=notes), patch.object(publisher, 'api', return_value=[]) as api:
+                with self.assertRaisesRegex(ValueError, 'MCP 사용 변경'):
+                    publisher.publish('fixture-auth', tag, self.commit, 'Test release', notes, [self.archive])
+                self.assertEqual(api.call_count, 1)
+                self.assertEqual(api.call_args.args[0], 'GET')
+
+    def test_program_draft_publishes_versioned_usage_guide(self):
+        tag = f'v{self.version}'
+        asset = {'name': self.archive.name, 'digest': 'sha256:' + publisher.digest(self.archive)}
+        public = {'id': 7, 'tag_name': tag, 'target_commitish': self.commit,
+                  'draft': False, 'prerelease': False, 'assets': [asset],
+                  'html_url': 'https://github.com/example/release'}
+        notes = '## MCP 사용 변경\n\n- 사용 방법 변경 없음.'
+        with patch.object(publisher, 'api', side_effect=[[{**public, 'draft': True}], public, public]) as api, \
+                patch.object(publisher, 'upload'), patch.object(publisher, 'anonymous_asset'):
+            publisher.publish('fixture-auth', tag, self.commit, 'Test release', notes, [self.archive])
+        method, _, _, changes = api.call_args_list[1].args
+        self.assertEqual(method, 'PATCH')
+        self.assertIn(notes, changes['body'])
+        self.assertIn(f'/blob/{tag}/docs/mcp/client-setup.md', changes['body'])
+
+    def test_published_program_can_be_reverified_with_its_original_notes(self):
+        tag = f'v{self.version}'
+        asset = {'name': self.archive.name, 'digest': 'sha256:' + publisher.digest(self.archive)}
+        public = {'id': 7, 'tag_name': tag, 'target_commitish': self.commit,
+                  'draft': False, 'prerelease': False, 'assets': [asset],
+                  'html_url': 'https://github.com/example/release'}
+        with patch.object(publisher, 'api', side_effect=[[public], public]) as api, \
+                patch.object(publisher, 'upload'), patch.object(publisher, 'anonymous_asset'):
+            publisher.publish('fixture-auth', tag, self.commit, 'Test release', 'Earlier notes', [self.archive])
+        self.assertEqual([call.args[0] for call in api.call_args_list], ['GET', 'GET'])
+
 
 if __name__ == '__main__':
     unittest.main()
