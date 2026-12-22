@@ -1,6 +1,7 @@
 """Purpose-specific adapters to the application's existing managers and H3 routes."""
 import base64
 from copy import deepcopy
+from hashlib import sha256
 from itertools import islice
 from pathlib import Path
 import time
@@ -62,7 +63,7 @@ class McpAdapters:
         if not ready:raise McpError('NEEDS_SETUP')
 
     def status(self,args,grant,effect):
-        return {'product':'genesis-mcp','version':'0.1.13','backend_ready':True,'features':self.features(),
+        return {'product':'genesis-mcp','version':'0.1.14','backend_ready':True,'features':self.features(),
             'hardware_fit':{'target_ram_gb':16,'target_vram_gb':8,'measured':False,'h3_engine_profile':'minimax-h3-16gb'},
             'generation_running':bool(self.state.jobs.busy_id()),'permissions':{'project_scope':grant.project_scope,'projects':grant.projects,'features':grant.features,'rights':grant.rights}}
 
@@ -93,7 +94,7 @@ class McpAdapters:
         if args['action']=='get':return self.assets.describe(args['project_id'],args['asset_id'])
         return self.assets.import_file(args,grant)
 
-    def entry(self,project_id,kind,request,*,title='',base=None):
+    def entry(self,project_id,kind,request,*,title='',base=None,continue_from_item_id=None):
         if kind=='cut' and 'source_id' in request:
             # MCP accepts owned media references; CUT keeps its original source
             # records and analysis/render engine unchanged.
@@ -118,7 +119,8 @@ class McpAdapters:
                     mapping[reference]={'id':record['id'],'source':key}
                     atomic_json(mapping_file,mapping)
                 request={**request,'source_id':record['id']}
-        value=self.state.automation.actions.entry(project_id,{'kind':kind,'request':request,'title':title},base=base)
+        value=self.state.automation.actions.entry(project_id,{'kind':kind,'request':request,'title':title},
+            base=base,continue_from_item_id=continue_from_item_id)
         if kind=='video' and value.request.h3_audio_reference_ids:
             from genesis.video.h3_reference_audio import resolve_audio
             resolve_audio(self.state.projects,project_id,value.request.h3_audio_reference_ids)
@@ -163,13 +165,35 @@ class McpAdapters:
             raw=args['entry']
             if raw['kind'] not in grant.features:raise McpError('PERMISSION_DENIED')
             base=None
+            source_id=None
             if action=='update':
                 item=next((item for item in queue.get(project_id).items if item.id==args['item_id']),None)
                 if item is None:raise McpError('NOT_FOUND')
                 if item.kind==raw['kind']:base=item.request.model_dump(mode='json')
-            entry=self.entry(project_id,raw['kind'],raw['request'],title=raw.get('title',''),base=base)
+                source_id=item.continue_from_item_id
+            entry=self.entry(project_id,raw['kind'],raw['request'],title=raw.get('title',''),base=base,
+                continue_from_item_id=source_id)
             if action=='add':queue.add_many(project_id,[entry],item_ids=[effect[:32]])
             else:queue.update(project_id,args['item_id'],entry)
+        elif action=='add_sequence':
+            scenes=args.get('scenes')
+            if not isinstance(scenes,list) or not 2<=len(scenes)<=24:
+                raise McpError('INVALID_INPUT')
+            identities=self.sequence_ids(effect,len(scenes))
+            entries=[]
+            for index,scene in enumerate(scenes):
+                if (not isinstance(scene,dict) or set(scene)-{'title','request'}
+                        or not isinstance(scene.get('request'),dict) or 'prompt' not in scene['request']):
+                    raise McpError('INVALID_INPUT')
+                raw=scene['request']
+                if raw.get('model_id','minimax-h3')!='minimax-h3':
+                    raise McpError('INVALID_INPUT')
+                request={'reference_image_paths':[],'h3_audio_reference_ids':[],
+                         'start_image_path':None,'end_image_path':None,**raw,'model_id':'minimax-h3'}
+                entries.append(self.entry(project_id,'video',request,title=scene.get('title',''),
+                    continue_from_item_id=identities[index-1] if index else None))
+            queue.add_many(project_id,entries,item_ids=identities)
+            return {**self.queue_snapshot(project_id),'sequence_item_ids':identities}
         elif action=='remove':queue.remove(project_id,args['item_id'])
         elif action=='reorder':queue.reorder(project_id,args['ids'])
         elif action=='copy':
@@ -305,10 +329,20 @@ class McpAdapters:
         if foreign:return foreign
         if args.get('action')=='add' and args.get('project_id'):
             if any(item.id==effect[:32] for item in self.state.queue.get(args['project_id']).items):return self.queue_snapshot(args['project_id'])
+        if args.get('action')=='add_sequence' and args.get('project_id'):
+            project_id=args['project_id']
+            identities=self.sequence_ids(effect,len(args['scenes']))
+            existing={item.id for item in self.state.queue.get(project_id).items}
+            if existing.issuperset(identities):
+                return {**self.queue_snapshot(project_id),'sequence_item_ids':identities}
         if args.get('action')=='start' and args.get('project_id'):
             run=self.state.queue.runs.find(effect)
             if run:return self.queue_snapshot(args['project_id'])
         return None
+
+    @staticmethod
+    def sequence_ids(effect,count):
+        return [sha256(f'{effect}:scene:{index}'.encode()).hexdigest()[:32] for index in range(count)]
 
 
 def install_adapters(dispatch):

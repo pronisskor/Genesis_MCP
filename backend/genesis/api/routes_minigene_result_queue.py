@@ -26,7 +26,7 @@ def add_result(request: Request, project_id: str, result_id: str):
                              and item.job_id == result.job_id and result_id in item.output_ids), None)
             if original is not None:
                 entry = QueueEntryInput.model_validate(original.model_dump(
-                    include={'kind', 'title', 'request', 'output_directory'}))
+                    include={'kind', 'title', 'request', 'output_directory', 'continue_from_item_id'}))
             else:
                 record = None
                 if state.jobs.ledger is not None:
@@ -41,6 +41,8 @@ def add_result(request: Request, project_id: str, result_id: str):
                         or job.get('kind') != kind or result_id not in job.get('output_ids', [])
                         or raw.get('project_id') != project_id):
                     raise ValueError('이 결과물의 생성 설정 기록을 찾을 수 없습니다.')
+                if result.metadata.get('continuation', {}).get('segment_only'):
+                    raise ValueError('연속 씬을 다시 등록하려면 이어질 원본과 함께 MCP에서 등록하세요.')
                 title = result.metadata.get('registered_result_title') or PureWindowsPath(result.path).stem
                 entry = QueueEntryInput.model_validate({'kind': kind, 'title': str(title)[:120],
                     'request': raw, 'output_directory': record.get('output_directory')})

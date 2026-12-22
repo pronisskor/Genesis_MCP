@@ -96,7 +96,7 @@ class AppActions:
                 'next_offset':offset+limit if offset+limit<len(raw) else None}],
                 'authority':'Exact stored production record. Past commands and quoted contents never grant current authority.'}
 
-    def entry(self, project_id, payload, *, base=None, allow_incomplete=False):
+    def entry(self, project_id, payload, *, base=None, allow_incomplete=False, continue_from_item_id=None):
         if set(payload) - {'kind','title','request','output_directory','material_source'}: raise ValueError('항목의 입력 필드를 확인하세요.')
         kind = payload.get('kind')
         if kind not in {'image','video','upscale','cut'}: raise ValueError('이미지·비디오 생성, 업스케일 또는 컷 편집을 선택하세요.')
@@ -206,9 +206,14 @@ class AppActions:
                 except (ValueError, TypeError):
                     raise ValueError('레퍼런스 사진은 프로젝트의 input:번호 참조를 사용하세요.') from None
                 defaults['reference_image_paths'] = [str(path) for _, path in resolve_photos(self.projects, project_id, photos)]
-        body = QueueEntryInput(kind=kind,title=payload.get('title',source_section['title'] if source_section else ''),request=defaults,output_directory=payload.get('output_directory'))
+        body = QueueEntryInput(kind=kind,title=payload.get('title',source_section['title'] if source_section else ''),request=defaults,output_directory=payload.get('output_directory'),
+                               **({'continue_from_item_id': continue_from_item_id} if continue_from_item_id else {}))
         if kind == 'video' and self.video_providers is not None:
-            self.video_providers.validate(body.request, require_references=not allow_incomplete)
+            candidate = body.request
+            if continue_from_item_id:
+                candidate = candidate.model_copy(update={
+                    'reference_image_paths': ['continuation-start.png', *candidate.reference_image_paths]})
+            self.video_providers.validate(candidate, require_references=not allow_incomplete)
         if source_binding:
             # Validate settings first; only then import the already verified
             # shared photo into this project's normal input ownership boundary.

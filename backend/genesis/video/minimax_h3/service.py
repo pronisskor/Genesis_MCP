@@ -60,7 +60,7 @@ class H3Service:
             continuing = isinstance(request, H3ContinuationInput)
             projects = ProjectStore(self.workspace.parent.parent)
             details, input_metadata = [], {}
-            if not continuing:
+            if not continuing or request.queued_scene:
                 sizes = reference_boxes(resolution, request)
                 try:
                     input_metadata = projects.get(request.project_id).input_metadata
@@ -75,8 +75,11 @@ class H3Service:
                 if not source.is_file():
                     raise ValueError("H3 참조 사진 파일이 없습니다.")
                 copied = run_dir / "input" / (f"reference-{index:02d}" + source.suffix.lower())
-                if continuing:
+                if continuing and index == 1:
                     shutil.copy2(source, copied)
+                    if request.queued_scene:
+                        dimensions = [resolution.final_width, resolution.final_height]
+                        details.append({'name': 'continuation-start.png', 'original': dimensions, 'prepared': dimensions})
                 else:
                     photo = input_metadata.get(reference, {})
                     role = reference_role(photo, source.name)
@@ -105,6 +108,7 @@ class H3Service:
                 filename_prefix="Genesis_H3_" + run_id, continuation=continuing,
                 audio_reference=audio_reference, audio_references=audio_references)
             metadata["resolution"] = resolution.model_dump()
+            metadata["preset"] = request.resolution.preset
             if details:
                 metadata["h3_reference_sizes"] = details
                 metadata["h3_reference_size_limits"] = sizes

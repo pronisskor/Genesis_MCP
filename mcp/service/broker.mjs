@@ -155,7 +155,7 @@ export class ServiceBroker{
   }finally{this.inflight--;this.lastUse=Date.now();}
  }
  async dispatch(tool,args,grant){
-  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.13',generation_admitted:false};
+  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.14',generation_admitted:false};
   if(tool==='genesis_setup')return this.setup(args,grant);
   if(!this.backend.connection)throw fail('NEEDS_SETUP');
   const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,project_scope:grant.project_scope??'selected',rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};

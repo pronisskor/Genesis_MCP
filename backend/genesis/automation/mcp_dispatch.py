@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 TOOLS = {
     'genesis_status': {None}, 'genesis_projects': {'list', 'get', 'create'},
     'genesis_assets': {'list', 'get', 'import'}, 'genesis_draft': {'get', 'update'},
-    'genesis_queue': {'list', 'add', 'update', 'reorder', 'start', 'stop', 'remove', 'copy'},
+    'genesis_queue': {'list', 'add', 'add_sequence', 'update', 'reorder', 'start', 'stop', 'remove', 'copy'},
     'genesis_submit': {None}, 'genesis_job': {'get', 'cancel'},
     'genesis_results': {'list', 'get', 'thumbnail'},
     'genesis_video_action': {'remake', 'continue', 'queue'},
@@ -54,7 +54,7 @@ def requirements(tool, args):
     if tool == 'genesis_submit': right, feature = 'generate', args.get('kind')
     elif tool == 'genesis_queue':
         right = 'read' if action == 'list' else 'generate' if action == 'start' else 'cancel' if action == 'stop' else 'write'
-        feature = args.get('entry', {}).get('kind')
+        feature = 'video' if action == 'add_sequence' else args.get('entry', {}).get('kind')
     elif tool == 'genesis_job': right, feature = ('cancel' if action == 'cancel' else 'read'), args.get('kind')
     elif tool == 'genesis_video_action': right, feature = ('generate' if action == 'continue' else 'write'), 'video'
     elif tool == 'genesis_edit': right, feature = ('read' if action in {'get', 'validate', 'preview'} else 'generate' if action == 'render' else 'edit'), 'editing'

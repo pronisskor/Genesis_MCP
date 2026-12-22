@@ -3,6 +3,7 @@ from pathlib import Path
 import threading
 from uuid import uuid4
 from genesis.contracts.queue import QueueItem
+from genesis.contracts.requests import QueuedH3Continuation
 from genesis.jobs.manager import BusyError
 from genesis.storage.projects import now
 from genesis.workflows.store import QueueRunStore, fingerprint
@@ -84,6 +85,16 @@ class QueueManager:
     def add(self, project_id, body):
         return self.add_many(project_id,[body])
 
+    @staticmethod
+    def validate_sequence(items):
+        preceding = {}
+        for item in items:
+            if item.continue_from_item_id and item.state != 'completed':
+                source = preceding.get(item.continue_from_item_id)
+                if source is None or source.kind != 'video' or source.request.model_id != 'minimax-h3':
+                    raise ValueError('이어 만들기 대상 앞에 원본 MiniMax H3 씬이 있어야 합니다.')
+            preceding[item.id] = item
+
     def add_many(self, project_id, bodies, *, item_ids=None):
         with self.lock:
             value = self.editable(project_id)
@@ -98,13 +109,15 @@ class QueueManager:
             for identity,body in zip(identities,bodies):
                 previous = known.get(identity)
                 if previous is not None:
-                    if any(getattr(previous,key) != getattr(body,key) for key in ('kind','title','request','output_directory')):
+                    if any(getattr(previous,key) != getattr(body,key)
+                           for key in ('kind','title','request','output_directory','continue_from_item_id')):
                         raise ValueError('같은 목록 항목 ID에는 같은 요청만 사용할 수 있습니다.')
                     continue
                 self.validate(project_id,body)
                 pending.append(QueueItem(id=identity, **body.model_dump()))
             if pending:
                 value.items.extend(pending)
+                self.validate_sequence(value.items)
                 value.state = 'idle'; value.error = None
                 self.store.save(value)
             return self.get(project_id)
@@ -116,7 +129,11 @@ class QueueManager:
             index = next((n for n,i in enumerate(value.items) if i.id == item_id), None)
             if index is None: raise ValueError('목록 항목을 찾을 수 없습니다.')
             if value.items[index].state == 'completed': raise ValueError('완료 항목은 새 항목으로 추가하세요.')
-            value.items[index] = QueueItem(id=item_id, **body.model_dump())
+            data = body.model_dump()
+            if 'continue_from_item_id' not in body.model_fields_set:
+                data['continue_from_item_id'] = value.items[index].continue_from_item_id
+            value.items[index] = QueueItem(id=item_id, **data)
+            self.validate_sequence(value.items)
             value.state = 'idle'; value.error = None
             self.store.save(value)
             return self.get(project_id)
@@ -126,6 +143,7 @@ class QueueManager:
             value = self.editable(project_id)
             if not any(i.id == item_id for i in value.items): raise ValueError('목록 항목을 찾을 수 없습니다.')
             value.items = [i for i in value.items if i.id != item_id]
+            self.validate_sequence(value.items)
             self.store.save(value)
             return self.get(project_id)
 
@@ -136,6 +154,7 @@ class QueueManager:
                 raise ValueError('모든 항목을 한 번씩 지정하세요.')
             items = {i.id:i for i in value.items}
             value.items = [items[i] for i in ids]
+            self.validate_sequence(value.items)
             self.store.save(value)
             return self.get(project_id)
 
@@ -171,6 +190,7 @@ class QueueManager:
                     elif receipt and receipt['state'] == 'interrupted':
                         raise ValueError('중단된 목록 작업의 실행 결과를 먼저 확인하세요. 불명확한 작업은 반복하지 않습니다.')
             pending = [i for i in value.items if i.state != 'completed']
+            self.validate_sequence(value.items)
             if not pending:
                 if value.items != original.items:
                     self.store.save(value)
@@ -222,6 +242,7 @@ class QueueManager:
 
     def _run(self, project_id, output_directory=None, run_id=None, owner=None, owns_reservation=True):
         current_job_id = None
+        current_item_id = None
         try:
             while True:
                 with self.lock:
@@ -231,7 +252,14 @@ class QueueManager:
                     item = next((i for i in value.items if i.state == 'pending'), None)
                     if not item:
                         value.state = 'completed'; self.store.save(value); break
-                    job = self.jobs.submit(item.kind, project_id, item.request, owner=owner,
+                    current_item_id = item.id
+                    request = item.request
+                    if item.continue_from_item_id:
+                        source = next((row for row in value.items if row.id == item.continue_from_item_id), None)
+                        if source is None or source.state != 'completed' or len(source.output_ids) != 1:
+                            raise ValueError('이전 씬의 영상이 저장된 뒤 이어 만들 수 있습니다.')
+                        request = QueuedH3Continuation(**item.request.model_dump(), source_result_id=source.output_ids[0])
+                    job = self.jobs.submit(item.kind, project_id, request, owner=owner,
                         submission_key='queue:'+run_id+':'+item.id,
                         **({'result_title':item.title} if item.kind in {'image','video'} and getattr(item.request,'model_id',None) in {'minimax-h3'} else {}),
                         output_directory=output_directory if output_directory is not None else item.output_directory,
@@ -258,7 +286,8 @@ class QueueManager:
                 value = self.store.get(project_id)
                 value.state = 'failed'; value.error = str(exc)
                 for item in value.items:
-                    if item.state == 'running': item.state = 'failed'; item.error = str(exc)
+                    if item.id == current_item_id and item.state in {'pending', 'running'}:
+                        item.state = 'failed'; item.error = str(exc)
                 self.store.save(value)
         finally:
             try:

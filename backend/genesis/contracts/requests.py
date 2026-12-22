@@ -102,6 +102,12 @@ class VideoRequest(BaseModel):
         return self
 
 
+class QueuedH3Continuation(VideoRequest):
+    """Internal job bound to the saved result of a preceding queue item."""
+    model_id: Literal['minimax-h3'] = 'minimax-h3'
+    source_result_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+
+
 class GeneratedArtifact(BaseModel):
     path: Path
     media_type: str

@@ -3,11 +3,12 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -149,6 +150,104 @@ class McpAdapterTests(unittest.TestCase):
         self.assertEqual(self.client.delete('/projects/'+self.b.id).status_code,200)
         self.assertTrue(original_result.is_file());self.assertTrue(Path(a.inputs[0]).is_file())
         self.assertEqual(self.app.state.queue.get(self.a.id).items[0].title,'H3 preserved title')
+
+    def h3_sequence(self):
+        self.ready_fixture()
+        self.h3_contract_fixture()
+        self.call('genesis_assets',dict(action='import',project_id=self.a.id,request_key='sequence-photo',
+            kind='image',root_id='chosen',relative_path='photo.png'))
+        return dict(action='add_sequence',project_id=self.a.id,request_key='three-scenes',scenes=[
+            {'title':'Opening','request':{'prompt':'Start with <Picture 1>.','reference_image_paths':['input:0']}},
+            {'title':'Reaction','request':{'prompt':'Move toward <Picture 1>.','reference_image_paths':['input:0'],
+                                          'h3_first_pass_steps':2,'h3_refine_steps':0,'seed':-79}},
+            {'title':'Ending','request':{'prompt':'The character looks back.'}},
+        ])
+
+    def test_h3_sequence_uses_saved_last_frame_and_runs_once(self):
+        from test_minimax_continuation import clip
+        from genesis.upscale.service import ffmpeg_path
+        from genesis.video.continuation import scan_video
+        from genesis.video.minimax_continuation import H3ContinuationInput
+
+        sequence=self.h3_sequence()
+        registered=self.call('genesis_queue',sequence)
+        identities=registered['sequence_item_ids']
+        self.assertEqual(self.call('genesis_queue',sequence),registered)
+        self.assertEqual([item.get('continue_from_item_id') for item in registered['items']],[None,*identities[:2]])
+        self.assertEqual(self.app.state.projects.get(self.a.id).results,[])
+        with self.assertRaisesRegex(McpError,'PERMISSION_DENIED'):
+            self.call('genesis_queue',dict(action='start',project_id=self.a.id,request_key='no-start'),
+                {**self.grant,'rights':['read','write']})
+        self.call('genesis_queue',dict(action='update',project_id=self.a.id,item_id=identities[1],
+            request_key='edit-linked-scene',entry={'title':'Reaction','kind':'video','request':{'prompt':'Walk beside <Picture 1>.'}}))
+        calls=[]
+        def generate(body,emit,cancelled):
+            calls.append(body)
+            index=len(calls)-1
+            shape=(320,192)
+            if index:
+                self.assertIsInstance(body,H3ContinuationInput)
+                self.assertTrue(body.queued_scene)
+                self.assertEqual(len(self.app.state.projects.get(self.a.id).results),index)
+                with Image.open(body.reference_image_paths[0]) as frame:
+                    pixel=frame.getpixel((5,5))
+                    self.assertGreater(pixel[0 if index==1 else 2],200)
+                self.assertEqual(len(body.reference_image_paths),2 if index==1 else 1)
+            if index==1:
+                self.assertEqual(body.prompt,'Walk beside <Picture 2>.')
+                self.assertEqual((body.seed,body.h3_first_pass_steps,body.h3_refine_steps),(-79,2,0))
+                self.assertEqual(body.reference_image_paths[1],self.app.state.projects.get(self.a.id).inputs[0])
+            workspace=Path(body.reference_image_paths[0]).parent if index else self.root
+            file=clip(workspace,f'clip-{index}',['red','blue','green'][index],shape)
+            return [GeneratedArtifact(path=file,media_type='video/mp4',metadata={
+                'upscale_factor':body.upscale_factor,'preset':body.resolution.preset})]
+
+        provider={'id':'minimax-h3','label':'MiniMax H3','capabilities':{'continuation':True}}
+        catalog=self.app.state.video_providers.get
+        def get(identity):
+            return {**catalog(identity),'label':'MiniMax H3'} if identity==provider['id'] else catalog(identity)
+        with patch.object(self.app.state.video_providers,'get',side_effect=get), \
+                patch.object(self.app.state.video_providers,'build_service',return_value=Mock(generate=generate)):
+            start=dict(action='start',project_id=self.a.id,request_key='start-three-scenes')
+            first=self.call('genesis_queue',start)
+            self.assertEqual(first['queue_run_id'],self.call('genesis_queue',start)['queue_run_id'])
+            self.app.state.queue.thread.join(30)
+        final=self.app.state.queue.get(self.a.id)
+        self.assertEqual(final.state,'completed',final.error)
+        self.assertEqual([row.state for row in final.items],['completed']*3)
+        self.assertEqual(len(calls),3)
+        results=self.app.state.projects.get(self.a.id).results
+        for index in (1,2):
+            result=results[index]
+            self.assertEqual(result.metadata['continuation']['source_result_id'],results[index-1].id)
+            self.assertEqual(scan_video(result.path,lambda:False)['frame_count'],25)
+            first_pixel = subprocess.run([str(ffmpeg_path()), '-v', 'error', '-i', result.path, '-vf', 'crop=2:2:0:0',
+                '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], capture_output=True, check=True,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout[:3]
+            self.assertGreater(first_pixel[0 if index==1 else 2],200)
+            remake=self.call('genesis_video_action',dict(action='remake',project_id=self.a.id,
+                request_key=f'remake-scene-{index}',result_id=result.id))
+            self.assertEqual(len(remake['inputs']['reference_image_paths']),3-index)
+
+    def test_h3_sequence_rejects_bad_links_and_copies_the_whole_chain(self):
+        sequence=self.h3_sequence()
+        bad={**sequence,'request_key':'unmatched-picture','scenes':[sequence['scenes'][0],
+            {'request':{'prompt':'Use <Picture 1> without an attachment.'}}]}
+        with self.assertRaisesRegex(McpError,'INVALID_INPUT'):
+            self.call('genesis_queue',bad)
+        with self.assertRaisesRegex(McpError,'PERMISSION_DENIED'):
+            self.call('genesis_queue',sequence,{**self.grant,'features':['image']})
+        self.assertEqual(self.app.state.queue.get(self.a.id).items,[])
+        ids=self.call('genesis_queue',sequence)['sequence_item_ids']
+        for action,fields in [('reorder',{'ids':list(reversed(ids))}),('remove',{'item_id':ids[0]})]:
+            with self.assertRaisesRegex(McpError,'INVALID_INPUT'):
+                self.call('genesis_queue',dict(action=action,project_id=self.a.id,request_key=action,**fields))
+        self.call('genesis_queue',dict(action='copy',project_id=self.a.id,target_project_id=self.b.id,
+                                     position='back',request_key='copy-sequence'))
+        copy=self.app.state.queue.get(self.b.id).items
+        self.assertEqual([item.continue_from_item_id for item in copy],[None,copy[0].id,copy[1].id])
+        self.assertFalse(set(ids).intersection(item.id for item in copy))
+
 
     def test_h3_audio_import_and_foreign_audio_rejected_before_admission(self):
         self.h3_contract_fixture()

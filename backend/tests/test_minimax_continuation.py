@@ -59,7 +59,7 @@ class MinimaxContinuationTests(unittest.TestCase):
                     self.assertEqual(refused.status_code, 422, refused.text)
 
                 def generate(body, emit, cancelled):
-                    self.assertEqual((body.model_id, body.fps, body.sampler, body.seed), ('minimax-h3', 24, 'euler', 79))
+                    self.assertEqual((body.model_id, body.fps, body.sampler, body.seed), ('minimax-h3', 24, 'lcm', 79))
                     self.assertEqual(len(body.reference_image_paths), 1)
                     frame = body.reference_image_paths[0]
                     with Image.open(frame) as last:

@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
-from genesis.contracts.requests import VideoRequest, ImageRequest, VideoContinuationRequest
+from genesis.contracts.requests import VideoRequest, ImageRequest, VideoContinuationRequest, QueuedH3Continuation
 from pydantic import Field, model_validator
 from genesis.jobs.manager import JobManager
 from genesis.jobs.queue import QueueManager
@@ -89,9 +89,9 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
             project = projects.get(request.project_id)
             base = (projects.directory(request.project_id) / 'inputs').resolve()
             known = {Path(path).resolve() for path in project.inputs}
-            for value in request.reference_image_paths:
+            for index, value in enumerate(request.reference_image_paths):
                 path = Path(value).resolve()
-                owned_frame = (isinstance(request, H3ContinuationInput) and len(request.reference_image_paths) == 1
+                owned_frame = (isinstance(request, H3ContinuationInput) and index == 0
                     and path.is_relative_to(Path(workspace).resolve())
                     and path == (Path(workspace) / 'continuation-start.png').resolve())
                 if not (owned_frame or (path.is_relative_to(base) and path in known)) or not path.is_file():
@@ -124,13 +124,15 @@ def create_app(data_root: Path, session_token: str, *, model_root: Path | None =
                 if primary_error is None:
                     raise
     def video(request, emit, cancelled, workspace):
-        if isinstance(request,VideoContinuationRequest):
+        if isinstance(request,(VideoContinuationRequest, QueuedH3Continuation)):
             source = resolve_h3_source(projects, request.project_id, request.source_result_id)
             if source is not None:
                 from genesis.storage.result_prompts import result_prompt
                 saved_prompt = result_prompt(projects, jobs.ledger, request.project_id, request.source_result_id)['prompt']
                 return generate_h3_continuation(request, source, generate_video, emit, cancelled, workspace,
                                                 source_prompt=saved_prompt)
+            if isinstance(request,QueuedH3Continuation):
+                raise ValueError('이전 씬의 저장된 MiniMax H3 영상을 찾을 수 없습니다.')
             video_providers.check_model_id(BUILTIN_ID)
             from genesis.video.continuation import ContinuationService
             return ContinuationService(projects,generate_video).generate(request,emit,cancelled,workspace)

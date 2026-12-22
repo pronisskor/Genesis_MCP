@@ -55,7 +55,7 @@ def remake_inputs(request: Request, project_id: str, result_id: str):
                 raise ValueError(f'참조 사진을 찾을 수 없습니다. {Path(name).name}')
         resolve_audio(projects, project_id, inputs.h3_audio_reference_ids)
         if source_id:
-            from genesis.video.minimax_continuation import resolve_h3_source
+            from genesis.video.minimax_continuation import resolve_h3_source, shift_picture_tags
             from genesis.video.continuation import scan_video
             from genesis.storage.results import ResultStore
             source = resolve_h3_source(projects, project_id, source_id)
@@ -67,7 +67,9 @@ def remake_inputs(request: Request, project_id: str, result_id: str):
                 scan_video(path, lambda: False, last_frame=frame)
                 if not ResultStore.matches_file(path, original.sha256, original.size_bytes):
                     raise ValueError('원본 영상이 변경되어 참조 사진을 불러오지 못했습니다.')
-                inputs.reference_image_paths = [projects.import_input(project_id, frame)]
+                inputs.reference_image_paths.insert(0, projects.import_input(project_id, frame))
+                if result.metadata.get('continuation', {}).get('segment_only'):
+                    inputs.prompt = shift_picture_tags(inputs.prompt)
         return {'inputs': inputs.model_dump(include={'prompt', 'reference_image_paths', 'h3_audio_reference_ids'}),
                 'project': projects.get(project_id)}
     except (ValueError, OSError) as error:

@@ -107,8 +107,8 @@ def build_graph(root, *, prompt, references, seconds, seed, stage1_width, stage1
         raise ValueError("H3 프롬프트를 입력하세요.")
     if not 1 <= len(references) <= 9:
         raise ValueError("H3 참조 영상 생성에는 사진 1~9장이 필요합니다.")
-    if audio_references and (continuation or len(audio_references) > 3):
-        raise ValueError("H3 일반 영상에는 참조 음성을 최대 3개까지 연결할 수 있습니다.")
+    if len(audio_references) > 3 or (audio_reference is not None and audio_references):
+        raise ValueError("참조 음성을 최대 3개까지 연결하거나 원본 영상의 음성을 사용하세요.")
     if not math.isfinite(float(seconds)) or float(seconds) < 3:
         raise ValueError("H3 영상 길이는 유한한 3초 이상 값으로 입력하세요.")
     if not math.isfinite(upscale_factor) or not 1 <= upscale_factor <= 4:

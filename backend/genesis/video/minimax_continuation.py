@@ -4,7 +4,8 @@ import math
 import re
 from typing import Literal
 
-from genesis.contracts.requests import GeneratedArtifact, ResolutionRequest, VideoRequest
+from genesis.contracts.queue import PICTURE_TAG
+from genesis.contracts.requests import GeneratedArtifact, QueuedH3Continuation, ResolutionRequest, VideoRequest
 from genesis.resolution import H3ContinuationResolution, resolve_resolution
 from genesis.storage.results import ResultStore
 from genesis.upscale.media import MediaStore
@@ -35,6 +36,11 @@ class H3ContinuationInput(VideoRequest):
     """Internal request that may use the job's extracted reference media."""
     model_id: Literal['minimax-h3'] = 'minimax-h3'
     continuation_audio_path: Path | None = None
+    queued_scene: bool = False
+
+
+def shift_picture_tags(prompt):
+    return PICTURE_TAG.sub(lambda match: f'<Picture {int(match[1]) + 1}>', prompt)
 
 
 def resolve_h3_source(projects, project_id, result_id):
@@ -95,7 +101,7 @@ def continuation_resolution(shape, factor, original):
     raise ValueError('원본과 같은 해상도로 MiniMax H3 구간을 만들 수 없습니다.')
 
 
-def join_h3_segment(source, segment, before, after, workspace, cancelled, emit):
+def join_h3_segment(source, segment, before, after, workspace, cancelled, emit, *, segment_only=False):
     from genesis.upscale.service import ffmpeg_path, owned_process
 
     def geometry(info):
@@ -104,26 +110,32 @@ def join_h3_segment(source, segment, before, after, workspace, cancelled, emit):
     check_cancel(cancelled)
     if geometry(before) != geometry(after):
         raise ValueError('MiniMax H3 새 구간의 해상도와 FPS가 원본과 일치하지 않습니다.')
-    count = before['frame_count'] + after['frame_count']
+    count = after['frame_count'] if segment_only else before['frame_count'] + after['frame_count']
     fps = before['fps']
     output = Path(workspace) / 'continued.mp4'
     transition = min(5, after['frame_count'] - 1)
     timing = f'setpts=N/({fps}*TB),setsar=1,format=yuv420p'
     # Start from the real source frame even if H3's decoded keyframe shifts slightly.
-    filters = [f'[0:v:0]{timing},split[v0][anchor_source]',
+    anchor = '[anchor_source]' if segment_only else ',split[v0][anchor_source]'
+    filters = [f'[0:v:0]{timing}{anchor}',
                f"[anchor_source]trim=start_frame={before['frame_count'] - 1},"
                f"loop=loop={after['frame_count'] - 1}:size=1:start=0,setpts=N/({fps}*TB)[anchor]",
                f'[1:v:0]{timing}[new]',
                f"[new][anchor]blend=all_expr='B+(A-B)*min(T*{fps}/{transition},1)':"
                f"shortest=1:enable='lt(n,{transition})'[v1]"]
     for index, info in enumerate((before, after)):
+        if segment_only and index == 0:
+            continue
         audio = (f'[{index}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad'
                  if info['has_audio'] else 'anullsrc=r=48000:cl=stereo')
         filters.append(audio + f',atrim=duration={info["duration_seconds"]:.12f},asetpts=N/SR/TB[a{index}]')
-    filters.append('[v0][a0][v1][a1]concat=n=2:v=1:a=1[outv][outa]')
+    outputs = ('[v1]', '[a1]')
+    if not segment_only:
+        filters.append('[v0][a0][v1][a1]concat=n=2:v=1:a=1[outv][outa]')
+        outputs = ('[outv]', '[outa]')
     command = [str(ffmpeg_path()), '-hide_banner', '-loglevel', 'error', '-nostdin', '-n',
         '-threads', '2', '-noautorotate', '-i', str(source), '-threads', '2', '-noautorotate', '-i', str(segment),
-        '-filter_complex_threads', '2', '-filter_complex', ';'.join(filters), '-map', '[outv]', '-map', '[outa]',
+        '-filter_complex_threads', '2', '-filter_complex', ';'.join(filters), '-map', outputs[0], '-map', outputs[1],
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-threads', '2', '-r', str(fps), '-fps_mode', 'cfr',
         '-frames:v', str(count), '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-t', f'{count/fps:.12f}',
         '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
@@ -141,7 +153,9 @@ def join_h3_segment(source, segment, before, after, workspace, cancelled, emit):
 
 
 def generate_h3_continuation(request, source, generate_video, emit, cancelled, workspace, *, source_prompt=None):
-    validate_h3_options(request)
+    queued = isinstance(request, QueuedH3Continuation)
+    if not queued:
+        validate_h3_options(request)
     path, _, original = source
     emit({'phase': 'continuation_prepare', 'progress': 0})
     frame = Path(workspace) / 'continuation-start.png'
@@ -151,7 +165,7 @@ def generate_h3_continuation(request, source, generate_video, emit, cancelled, w
     audio = None
     new_dialogue = _DIALOGUE_LANGUAGE.search(request.prompt) is not None
     use_source_audio = not new_dialogue or '<audio 1>' in request.prompt.casefold()
-    if before['has_audio'] and use_source_audio:
+    if not queued and before['has_audio'] and use_source_audio:
         from genesis.upscale.service import ffmpeg_path, owned_process
         audio = Path(workspace) / 'continuation-audio.wav'
         audio_seconds = before['audio_samples'] / before['audio_sample_rate']
@@ -162,14 +176,20 @@ def generate_h3_continuation(request, source, generate_video, emit, cancelled, w
         owned_process(command, Path(workspace), cancelled, emit)
     previous = original.metadata.get('continuation')
     inherited_language = previous.get('spoken_language_hint') if isinstance(previous, dict) else None
-    prompt, spoken_language_hint = _speech_prompt(request.prompt, source_prompt if audio else None,
+    prompt = shift_picture_tags(request.prompt) if queued else request.prompt
+    prompt, spoken_language_hint = _speech_prompt(prompt, source_prompt if audio else None,
                                                    inherited_language if audio else None)
     factor = original.metadata.get('upscale_factor', original.metadata.get('video_latent_upscale', 2))
-    effective = H3ContinuationInput(project_id=request.project_id, prompt=prompt,
-        duration_seconds=request.duration_seconds, seed=request.seed, fps=24, sampler='lcm',
-        reference_image_paths=[str(frame)], continuation_audio_path=audio, upscale_factor=factor)
+    fields = request.model_dump(exclude={'source_result_id', 'resolution'}) if queued else {
+        'project_id': request.project_id, 'duration_seconds': request.duration_seconds, 'seed': request.seed}
+    refs = request.reference_image_paths if queued else []
+    fields.update(prompt=prompt, fps=24, sampler='lcm', reference_image_paths=[str(frame), *refs],
+                  continuation_audio_path=audio, upscale_factor=factor, queued_scene=queued)
+    effective = H3ContinuationInput(**fields)
     effective.resolution = continuation_resolution((before['width'], before['height']), effective.upscale_factor,
                                                     original.metadata.get('resolution'))
+    if queued:
+        effective.resolution.preset = original.metadata.get('preset') or request.resolution.preset
     artifacts = generate_video(effective, emit, cancelled, workspace)
     check_cancel(cancelled)
     if len(artifacts) != 1 or artifacts[0].media_type != 'video/mp4':
@@ -178,7 +198,8 @@ def generate_h3_continuation(request, source, generate_video, emit, cancelled, w
     segment_info = scan_video(segment.path, cancelled)
     if not ResultStore.matches_file(path, original.sha256, original.size_bytes):
         raise ValueError('생성 중 원본 영상이 변경되어 연결 결과를 저장하지 않았습니다.')
-    output, joined = join_h3_segment(path, segment.path, before, segment_info, workspace, cancelled, emit)
+    output, joined = join_h3_segment(path, segment.path, before, segment_info, workspace, cancelled, emit,
+                                    segment_only=queued)
     if not ResultStore.matches_file(path, original.sha256, original.size_bytes):
         raise ValueError('연결 중 원본 영상이 변경되어 저장하지 않았습니다.')
     metadata = {**segment.metadata, **joined, 'media_validation': joined, 'operation': 'continue', 'continuation': {
@@ -192,4 +213,7 @@ def generate_h3_continuation(request, source, generate_video, emit, cancelled, w
         'original_file_preserved': True, 'joined_file_reencoded': True, 'motion_audio_context_preserved': False,
         'first_frame_guided': True, 'source_audio_referenced': audio is not None,
         'spoken_language_hint': spoken_language_hint}}
+    if queued:
+        metadata['continuation']['segment_only'] = True
+        metadata['preset'] = effective.resolution.preset
     return [GeneratedArtifact(path=output, media_type='video/mp4', metadata=metadata)]
