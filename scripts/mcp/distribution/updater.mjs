@@ -2,7 +2,7 @@ import fs from 'node:fs';import path from 'node:path';import crypto from 'node:c
 import {createRequire} from 'node:module';
 import {setTimeout as pause} from 'node:timers/promises';
 import {read,json,digest,owned,unlinked,download,powershell,run} from './io.mjs';
-const repository='pronisskor/Genesis_MCP',productId='com.genesis.mcp',checks=new Map();
+const repository='pronisskor/Genesis_MCP',productId='com.genesis.mcp',checks=new Map(),downloads=new Map();
 const supportArchive='backend/genesis/runtime/resources/minigene-h3-support.zip',voiceConfig='voxcpm2-runtime.json';
 // Inspect the physical archive file. Electron's virtual filesystem opens and
 // holds a Windows handle if it treats a backup app.asar as an archive.
@@ -126,7 +126,17 @@ export async function cleanupCompletedUpdates(ctx,transactionId,canContinue){
   }catch{ /* An unverified or locked folder is left for a later launch. */ }
  }
 }
-export function updateStatus(ctx){const installed=release(ctx),record=read(owned(root(ctx),'status.json'),{}),pending=read(owned(root(ctx),'pending.json'),null);return{currentVersion:installed.version,state:checks.has(ctx.paths.dataRoot)?'checking':pending?'downloaded':record.state||'not_checked',availableVersion:pending?.version||null,canCheck:true,repository,automatic:true,detail:record.detail||null};}
+function availableUpdate(ctx){
+ const cache=root(ctx),installed=release(ctx),valid=row=>row?.product===productId&&row.repository===repository&&newer(row.version,installed.version);
+ const available=read(owned(cache,'available.json'),null),pending=read(owned(cache,'pending.json'),null);
+ if(valid(available)&&(!valid(pending)||newer(available.version,pending.version)))return available;
+ return valid(pending)?pending:valid(available)?available:null;
+}
+export function updateStatus(ctx){
+ const cache=root(ctx),record=read(owned(cache,'status.json'),{}),available=availableUpdate(ctx),pending=read(owned(cache,'pending.json'),null);
+ const state=checks.has(ctx.paths.dataRoot)?'checking':downloads.has(ctx.paths.dataRoot)?'downloading':record.state==='failed'?'failed':available?(pending?.version===available.version?'downloaded':'available'):['checking','downloading','available','downloaded'].includes(record.state)?'not_checked':record.state||'not_checked';
+ return{currentVersion:release(ctx).version,state,availableVersion:available?.version||null,canCheck:true,repository,automatic:false,progress:state==='downloading'?record.progress||0:null,detail:record.detail||null};
+}
 function newer(a,b){if(!/^\d+\.\d+\.\d+$/.test(a)||!/^\d+\.\d+\.\d+$/.test(b))return false;const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;}
 async function boundedResponse(url,limit=2*1024**2){const response=await fetch(url,{headers:{Accept:'application/vnd.github+json','User-Agent':'Genesis-MCP-Updater'},signal:AbortSignal.timeout(20000)});if(!response.ok)throw Object.assign(Error('UPDATE_CHANNEL_UNAVAILABLE'),{status:response.status,url});let text='';for await(const chunk of response.body){text+=Buffer.from(chunk).toString('utf8');if(text.length>limit)throw Error('UPDATE_MANIFEST_TOO_LARGE');}return JSON.parse(text);}
 export async function checkUpdates(ctx){const key=ctx.paths.dataRoot;if(checks.has(key))return checks.get(key).then(()=>updateStatus(ctx));const promise=(async()=>{
@@ -136,15 +146,37 @@ export async function checkUpdates(ctx){const key=ctx.paths.dataRoot;if(checks.h
    if(fixture&&!/^http:\/\/127\.0\.0\.1:\d+\//.test(feed))throw Error('INVALID_VALIDATION_FEED');
    let descriptor;if(fixture)descriptor=await boundedResponse(feed);else{const info=await boundedResponse(feed);const asset=info.assets?.find(row=>row.name==='mcp-program-update.json');if(!asset||!asset.browser_download_url?.startsWith(`https://github.com/${repository}/releases/download/`))throw Error('UPDATE_MANIFEST_MISSING');descriptor=await boundedResponse(asset.browser_download_url);}
    if(descriptor.schema_version!==1||descriptor.repository!==repository||descriptor.product!=='com.genesis.mcp'||descriptor.track!=='mcp')throw Error('INVALID_UPDATE_RELEASE');
-   if(!newer(descriptor.version,installed.version)){if(descriptor.version===installed.version){json(owned(cache,'status.json'),{state:'current',checked_at:new Date().toISOString()});return updateStatus(ctx);}throw Error('INVALID_UPDATE_RELEASE');}
+   if(!newer(descriptor.version,installed.version)){json(owned(cache,'status.json'),{state:'current',checked_at:new Date().toISOString()});return;}
    if(!fixture&&!descriptor.payload?.url?.startsWith(`https://github.com/${repository}/releases/download/`))throw Error('INVALID_UPDATE_SOURCE');
-   const archive=await download(descriptor.payload,owned(cache,'downloads'),{validationOnly:!!fixture});
-   json(owned(cache,'pending.json'),{...descriptor,archive,archive_sha256:await digest(archive),validation_only:!!fixture});json(owned(cache,'status.json'),{state:'downloaded',checked_at:new Date().toISOString()});return updateStatus(ctx);
+   if(!Number.isSafeInteger(descriptor.payload?.bytes)||descriptor.payload.bytes<=0||!/^[a-f0-9]{64}$/.test(descriptor.payload.sha256))throw Error('INVALID_UPDATE_RELEASE');
+   json(owned(cache,'available.json'),{...descriptor,validation_only:!!fixture});
+   json(owned(cache,'status.json'),{state:'available',checked_at:new Date().toISOString()});
   }catch(error){const unpublished=error.message==='UPDATE_CHANNEL_UNAVAILABLE'&&error.status===404&&error.url===`https://api.github.com/repos/${repository}/releases/latest`;json(owned(cache,'status.json'),{state:unpublished?'not_published':'failed',detail:unpublished?'UPDATE_CHANNEL_NOT_PUBLISHED':error.message,checked_at:new Date().toISOString(),http_status:error.status||null});return updateStatus(ctx);}
  })().finally(()=>checks.delete(key));checks.set(key,promise);return promise.then(()=>updateStatus(ctx));
 }
-export async function onStart(ctx){if(ctx.configuration.packaged)await checkUpdates(ctx);}
+// Checking or downloading updates is initiated only from App information.
+export async function onStart(_ctx){}
+async function downloadUpdate(ctx){
+ const key=ctx.paths.dataRoot;if(downloads.has(key))return downloads.get(key);
+ const work=(async()=>{
+  const descriptor=availableUpdate(ctx);if(!descriptor)throw Error('UPDATE_NOT_AVAILABLE');
+  const cache=root(ctx),pending=read(owned(cache,'pending.json'),null);
+  if(pending?.version===descriptor.version&&pending.archive)return;
+  if(await ctx.busy())throw Error('SERVICE_DRAINING');
+  json(owned(cache,'status.json'),{state:'downloading',progress:0});
+  let last=0;
+  try{
+   const archive=await download(descriptor.payload,owned(cache,'downloads'),{validationOnly:!!descriptor.validation_only,progress:value=>{
+    if(Date.now()-last<250&&value<1)return;last=Date.now();
+    json(owned(cache,'status.json'),{state:'downloading',progress:Math.min(99,Math.round(value*100))});
+   }});
+   json(owned(cache,'pending.json'),{...descriptor,archive,archive_sha256:await digest(archive)});
+   json(owned(cache,'status.json'),{state:'downloaded'});
+  }catch(error){json(owned(cache,'status.json'),{state:'failed',detail:error.message});throw error;}
+ })().finally(()=>downloads.delete(key));downloads.set(key,work);return work;
+}
 export async function update(args,ctx){if(args.action==='status')return updateStatus(ctx);if(args.action==='check')return checkUpdates(ctx);if(args.action!=='apply')throw Error('INVALID_UPDATE_ACTION');
+ await downloadUpdate(ctx);
  const cache=root(ctx),pending=read(owned(cache,'pending.json'),null);if(!pending)return{action:'continue'};
  const installed=release(ctx);if(pending.repository!==repository||pending.product!=='com.genesis.mcp'||!newer(pending.version,installed.version)||await digest(unlinked(pending.archive))!==pending.archive_sha256||pending.archive_sha256!==pending.payload.sha256)throw Error('UPDATE_INTEGRITY_FAILED');
  const transaction=crypto.randomBytes(16).toString('hex'),record={owner_pid:process.pid,transaction_id:transaction};

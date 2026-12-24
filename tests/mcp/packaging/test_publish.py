@@ -76,6 +76,21 @@ class PublishTests(unittest.TestCase):
         self.assertEqual([line.split()[1] for line in files[3].read_text().splitlines()],
                          [file.name for file in files[:3]])
 
+    def test_manual_policy_keeps_the_update_channel_enabled(self):
+        file = self.output / 'program/app/resources/update-release.json'
+        identity = json.loads(file.read_bytes())
+        identity.update(automatic_updates=False, updates_enabled=True, update_policy='manual')
+        file.write_text(json.dumps(identity), encoding='utf-8')
+        self.assertIn(self.setup, self.publish(include_setup=True))
+
+    def test_disabled_update_channel_is_rejected(self):
+        file = self.output / 'program/app/resources/update-release.json'
+        identity = json.loads(file.read_bytes())
+        identity.update(automatic_updates=False, updates_enabled=False, update_policy='manual')
+        file.write_text(json.dumps(identity), encoding='utf-8')
+        with self.assertRaises(AssertionError):
+            self.publish(include_setup=True)
+
     def test_public_download_retries_a_transient_connection_failure(self):
         response = MagicMock()
         response.__enter__.return_value = response

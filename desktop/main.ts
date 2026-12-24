@@ -64,7 +64,7 @@ app.whenReady().then(async () => {
     ipcMain.handle('genesis:connection', () => connection)
     registerMcpSetup(window,mcpPaths,connection)
     registerAppSettings(window, paths.root, connection)
-    registerUpdateSettings(window, updater)
+    registerUpdateSettings(window, updater, connection)
     registerClientDiagnostics(window,paths.root,ipcMain)
     ipcMain.handle('genesis:theme', event => {
       if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('앱에서 설정을 열어주세요.')
@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
     if(quitting||window.isDestroyed())return
     if(!app.isPackaged&&process.env.GENESIS_UI_URL)await window.loadURL(process.env.GENESIS_UI_URL)
     else await window.loadFile(path.join(app.getAppPath(),'dist','index.html'))
-    if (updater && !quitting) checkAfterLoaded(updater)
+    if (updater && !quitting) checkAfterLoaded(updater, connection)
   } catch (error) {
     if (quitting) return
     dialog.showErrorBox('Genesis 시작 실패', error instanceof Error ? error.message : String(error))

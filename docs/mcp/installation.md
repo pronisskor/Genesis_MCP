@@ -18,6 +18,6 @@ HyperFrames는 0.10.46, Chromium은 158.0.8127.107, FFmpeg/FFprobe는 9.0.1입�
 
 다운로드 중 취소하면 부분 파일을 남겨 재시도에 사용합니다. 일시적인 연결 끊김·응답 지연·서버 오류는 파일별 최대 3번까지 이어받으며, 사용자 취소나 해시 불일치는 자동 재시도하지 않습니다. 크기와 SHA256을 확인한 파일만 적용합니다. 공간 부족, 서버 오류, 해시 불일치는 완료로 처리하지 않습니다. 임시 환경을 검증한 뒤 생성이 없는 시점에 현재 환경을 교체합니다. 중단 기록·이전 환경을 보존하고 다음 시작에서 복구합니다. 모델은 검증 후 최종 위치로 옮겨 다운로드 캐시와 이중 저장하지 않습니다.
 
-Windows에 처음 설치할 때는 [Genesis MCP 릴리스 목록](https://github.com/pronisskor/Genesis_MCP/releases)에서 설치 EXE가 첨부된 버전을 받습니다. 기존 앱은 시작할 때 최신 업데이트를 확인합니다. 기능별 설치에 필요한 프로그램 구성 파일은 [선택 설치 구성 릴리스](https://github.com/pronisskor/Genesis_MCP/releases/tag/components-0.1.0)에 있습니다.
+Windows에 처음 설치할 때는 [Genesis MCP 릴리스 목록](https://github.com/pronisskor/Genesis_MCP/releases)에서 설치 EXE가 첨부된 버전을 받습니다. 0.1.16부터 기존 앱의 앱 정보에서 업데이트 확인을 누른 뒤 업데이트 버튼으로 다운로드·적용합니다. 시작이나 재실행만으로 다운로드·적용하지 않습니다. 기능별 설치에 필요한 프로그램 구성 파일은 [선택 설치 구성 릴리스](https://github.com/pronisskor/Genesis_MCP/releases/tag/components-0.1.0)에 있습니다.
 
 개발 빌드는 Node 개발 도구와 `pnpm install --frozen-lockfile`, 고정 Electron 41.0.2가 필요합니다. `pnpm mcp:package`로 프로그램 EXE를 만듭니다. Windows 기본 .NET Framework의 C# 컴파일러와 압축 도구를 사용합니다. Python은 프로그램 EXE 빌드에 필요하지 않습니다. 유지관리자가 선택 설치 구성 파일을 다시 만드는 경우에는 보존된 SDK 입력과 출처를 별도로 확보해야 합니다.

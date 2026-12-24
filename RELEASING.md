@@ -1,4 +1,6 @@
-# Genesis MCP 자동 업데이트 공개 배포
+# Genesis MCP 프로그램 업데이트 공개 배포
+
+현재 사용자 지시에 따라 **0.1.16부터** 앱 정보에서 **업데이트 확인 → 업데이트 클릭**으로 진행합니다. 시작 시 자동 다운로드와 다음 실행 시 자동 적용은 하지 않습니다. 업데이트 ZIP과 공개 채널은 그대로 사용하며, 기존 공개 0.1.15의 자동 적용 방식과 구분해 검증합니다.
 
 배포는 Genesis MCP 저장소 루트에서 [정식 배포 스크립트](scripts/mcp/distribution/publish.py)로 진행합니다. 대상은 [pronisskor/Genesis_MCP](https://github.com/pronisskor/Genesis_MCP)입니다.
 
@@ -29,7 +31,7 @@ python scripts/mcp/distribution/publish.py check-auth
 ## 3. 검증한 프로그램 ZIP 게시
 
 1. 배포할 버전의 소스를 GitHub의 `main`에 반영합니다. 빌드가 필요하면 Windows에서 `pnpm install --frozen-lockfile` 후 `pnpm mcp:package`를 실행합니다. 같은 빌드를 다시 배포할 때는 기존 출력 폴더를 사용합니다.
-2. `BUILD.json`이 들어 있는 출력 폴더에 프로그램 변경사항과 MCP 사용 변경을 담은 `RELEASE_NOTES.md`를 둡니다. 로컬 설치본에서 업데이트가 내려받기, 적용, 재시작까지 되고 프로젝트가 보존되는지 확인합니다.
+2. `BUILD.json`이 들어 있는 출력 폴더에 프로그램 변경사항과 MCP 사용 변경을 담은 `RELEASE_NOTES.md`를 둡니다. 수동 정책 설치본을 열거나 업데이트 유무만 확인할 때 ZIP이 내려받아지지 않는지, **업데이트를 클릭한 뒤에만** 다운로드·적용·재시작이 되고 프로젝트가 보존되는지 확인합니다. 기존 다운로드가 있어도 재실행만으로 적용되지 않는지 확인합니다.
 3. 아래 예시의 출력 폴더와 커밋을 검증한 빌드에 맞춥니다. 명령은 지정한 커밋이 GitHub `main`의 현재 커밋과 일치하는지 확인합니다.
 
 ```powershell
@@ -44,5 +46,7 @@ python scripts/mcp/distribution/publish.py update --output $releaseDir --commit 
 
 ## 4. 공개 업데이트 확인
 
+- 새 정책의 실제 Windows 앱 검증은 `node tests/mcp/packaging/manual-windows.cjs build/mcp-public-0116`을 기준으로 빌드 폴더를 바꿔 실행합니다. 시작과 확인 버튼에서 ZIP을 받지 않는지, 재실행 뒤에도 클릭을 기다리는지와 명시적인 업데이트 클릭 후 교체·재시작·데이터 보존을 확인합니다. 이전 버전 표시는 fixture이므로 실제 구버전에서 공개 최신 파일로 이동하는 시험과 구분합니다.
+
 - [최신 공개 릴리스](https://github.com/pronisskor/Genesis_MCP/releases/latest)에서 버전, 업데이트 파일, **MCP 사용 변경**과 해당 버전의 사용 안내 링크를 확인합니다. 게시 후 공개 확인에서 연결 오류가 나면 **같은 빌드와 같은 명령**으로 다시 실행합니다. 스크립트는 이미 올라간 파일의 SHA256을 대조하고 공개 확인을 이어갑니다.
-- 이전 버전의 테스트 설치본을 열어 GitHub 공개 채널에서 업데이트 ZIP을 받는지 확인합니다. 앱을 닫았다 다시 열어 새 버전이 실행되고 기존 프로젝트가 유지되는지 확인합니다. 0.1.14 공개 때 0.1.12 설치본으로 이 절차를 확인했습니다.
+- 수동 정책의 테스트 설치본에서는 앱 정보의 확인과 업데이트 버튼을 순서대로 눌러 GitHub 공개 파일을 받고 적용하는지 확인합니다. 기존 프로젝트와 완료 영상이 유지되는지 확인합니다. 0.1.15까지의 이전 설치본은 기존 자동 방식으로 동작하므로, 새 정책 설치 후 다음 업데이트가 클릭을 기다리는지를 별도로 확인합니다.

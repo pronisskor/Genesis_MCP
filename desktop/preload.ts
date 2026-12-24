@@ -39,6 +39,7 @@ if(process.argv.includes('--genesis-result-prompt')){
   about: () => ipcRenderer.invoke('genesis:about'),
   updateStatus: () => ipcRenderer.invoke('genesis:update-status'),
   checkUpdates: () => ipcRenderer.invoke('genesis:check-updates'),
+  applyUpdate: () => ipcRenderer.invoke('genesis:apply-update'),
   openAppFolder: (target: 'logs'|'output') => ipcRenderer.invoke('genesis:open-app-folder',target),
   notificationTest: () => ipcRenderer.invoke('genesis:notification-test'),
   theme: () => ipcRenderer.invoke('genesis:theme'),

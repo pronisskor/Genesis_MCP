@@ -192,7 +192,8 @@ def publish_program(token, output, commit, *, include_setup=True):
     identity = json.loads((packaged / 'resources/update-release.json').read_bytes())
     assert identity['product'] == 'com.genesis.mcp' and identity['repository'] == REPOSITORY
     assert identity['version'] == version and identity['buildId'] == build['buildId']
-    assert identity['track'] == 'mcp' and identity['automatic_updates'] and not identity.get('validation_only')
+    enabled = identity.get('automatic_updates') or (identity.get('updates_enabled') and identity.get('update_policy') == 'manual')
+    assert identity['track'] == 'mcp' and enabled and not identity.get('validation_only')
     assert api('GET', REPO_API + '/git/ref/heads/main', token)['object']['sha'] == commit
     tag = 'v' + version
     archive = Path(build['zip']).resolve()
@@ -216,7 +217,7 @@ def publish_program(token, output, commit, *, include_setup=True):
     sums.write_text(''.join(f'{digest(file)}  {file.name}\n' for file in files), encoding='utf-8')
     notes = (output / 'RELEASE_NOTES.md').read_text(encoding='utf-8-sig')
     if not include_setup:
-        notes += '\n\n기존 Genesis MCP는 프로그램을 열면 업데이트를 확인하고 다음 실행 때 적용합니다.\n'
+        notes += '\n\n앱 정보에서 업데이트 확인 후 업데이트를 클릭하면 다운로드하고 적용합니다.\n'
     proof = publish(token, tag, commit, 'Genesis MCP ' + version, notes, [*files, sums])
     verify_latest(proof['id'])
     assert api('GET', REPO_API + '/git/ref/tags/' + tag)['object']['sha'] == commit

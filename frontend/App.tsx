@@ -7,7 +7,7 @@ import { t, uiText, UiError, errorText, useUiMessage, displayText } from './lib/
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { Home as HomeIcon, Settings as SettingsIcon, Plus, Image as ImageIcon, Film, X, ArrowLeft, ChevronRight, ListOrdered, Bot, Trash2, Expand, Scissors, Mic, Music2, LoaderCircle } from 'lucide-react'
+import { Home as HomeIcon, Settings as SettingsIcon, Plus, Image as ImageIcon, Film, X, ArrowLeft, ChevronRight, ListOrdered, Bot, Trash2, Expand, Scissors, Mic, Music2 } from 'lucide-react'
 import { api, connect, markProjectDeleted, defaultVideo, defaultImage, type ProjectRecord, type Health, type VideoRequest, type ImageRequest, type QueueItem, type Theme, type UpscaleRequest, type MediaInfo } from './lib/client'
 import { loadPreferences, savePreferences, applyPreferences, watchSystemTheme } from './lib/preferences'
 import { useLanguage } from './lib/i18n'
@@ -24,6 +24,7 @@ import {withPhotoSize} from './lib/photo-size-auto'
 import { queueInput } from './lib/queue'
 import { isFileDrag } from './lib/photo-drop'
 import { AppSettings } from './components/AppSettings'
+import {ProjectLoading} from './components/ProjectLoading'
 import {ReferencePicker,type ReferenceControl,type ReferenceSelection} from './components/ReferencePicker'
 import {AssetPreview,type AssetPreviewValue} from './components/AssetPreview'
 import {WorkflowMonitor} from './components/WorkflowMonitor'
@@ -84,6 +85,8 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   const resources = useResources(ready)
   const [project,setProject]=useState<ProjectRecord|null>(null),[tab,selectLegacyTab]=useState<'image'|'video'|'upscale'|'cut'>('video')
   const [openingProject,setOpeningProject]=useState<ProjectRecord|null>(null)
+  const [projectListLoading,setProjectListLoading]=useState(true),[projectListProgress,setProjectListProgress]=useState(0),[projectOpenProgress,setProjectOpenProgress]=useState(0)
+  const projectListLoaded=useRef(false),readinessTicket=useRef(0)
   const projectOpenTicket=useRef(0)
   const [speechOpen,setSpeechOpen]=useState(false),[speechBusy,setSpeechBusy]=useState(false)
   const [mcpEditingOpen,setMcpEditingOpen]=useState(false)
@@ -162,15 +165,23 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   useEffect(()=>{
     const controller=new AbortController()
     async function refreshReadiness(){
+      const ticket=++readinessTicket.current,initial=!projectListLoaded.current
+      const current=()=>!controller.signal.aborted&&ticket===readinessTicket.current
+      const progress=(value:number)=>{if(initial&&current())setProjectListProgress(value)}
+      if(initial){setProjectListLoading(true);progress(10)}
       try{
         const s=await waitForAppHealth(api,controller.signal)
-        if(controller.signal.aborted)return
+        if(!current())return
         setHealth(s)
-        if(!appReady(s))return
-        const [p,upscaleStatus]=await Promise.all([projectNavigator.list(api),api<{ready:boolean}>('/upscale/health')])
-        if(controller.signal.aborted)return
+        if(!appReady(s)){if(initial)setProjectListLoading(false);return}
+        progress(30)
+        const [p,upscaleStatus]=await Promise.all([projectNavigator.list(api,value=>progress(30+Math.round(60*value))),api<{ready:boolean}>('/upscale/health')])
+        if(!current())return
         setProjects(p);setUpscaleReady(upscaleStatus.ready);setReady(true)
-      }catch(e){if(!controller.signal.aborted)setFatal(displayText(errorText(e)))}
+        projectListLoaded.current=true;progress(100)
+        await waitForProjectLoadingPaint()
+        if(current())setProjectListLoading(false)
+      }catch(e){if(current()){setProjectListLoading(false);setFatal(displayText(errorText(e)));setNotice(errorText(e))}}
     }
     void connect().then(()=>{
       if(controller.signal.aborted)return
@@ -229,14 +240,17 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   async function openProject(p:ProjectRecord,persistCurrent=true,expectedSource?:string|null){
     const ticket=++projectOpenTicket.current
     const current=()=>projectOpenTicket.current===ticket
-    const report=(error:unknown)=>{if(current())setNotice(errorText(error))}
-    flushSync(()=>setOpeningProject(p))
+    let openingFailed=false
+    const report=(error:unknown)=>{openingFailed=true;if(current())setNotice(errorText(error))}
+    flushSync(()=>{setOpeningProject(p);setProjectOpenProgress(10)})
     try{
       await waitForProjectLoadingPaint()
       if(!current()||deletedProjectIds.current.has(p.id))return
       await projectNavigator.open(p,{persist:persistCurrent,save:saveDrafts,source:()=>currentProjectId.current??null,expectedSource,
+        progress:value=>{if(current())setProjectOpenProgress(15+Math.round(80*value))},
         normalize:fresh=>({video:projectVideoDraft(fresh,models),image:projectImageDraft(fresh),upscale:{...defaultUpscale(fresh.id),...fresh.requests.upscale},cut:{...defaultCut(fresh.id),...fresh.requests.cut}}),
         apply:(fresh,drafts)=>{if(!current())return;currentProjectId.current=fresh.id;setProject(fresh);setVideo(drafts.video as VideoRequest);setImage(drafts.image as ImageRequest);setUpscale(drafts.upscale as UpscaleRequest);setCut(drafts.cut as CutRequest);setNotice('');job.setError('')},error:report})
+      if(current()&&!openingFailed){setProjectOpenProgress(100);await waitForProjectLoadingPaint()}
     }catch(error){report(error)}
     finally{if(current())setOpeningProject(null)}
   }
@@ -546,8 +560,7 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
   if(!connected)return <div className="startup"><GenesisLogo/><h2>{fatal?t("시작할 수 없습니다"):t("Genesis를 준비하고 있습니다")}</h2><p>{fatal||t("잠시만 기다려주세요.")}</p></div>
   return <div className="app-shell"><SidebarPane><button className="brand" onClick={()=>void goHome()} disabled={locked}><GenesisLogo decorative/><span>{t("Genesis")}<small>{t("CREATIVE STUDIO")}</small></span></button><div className="sidebar-label">{t("WORKSPACE")}</div><button className={`nav-button ${!project?'current':''}`} disabled={locked} onClick={()=>void goHome()}><HomeIcon size={18}/>{t("홈")}</button><button className="nav-button" disabled={locked} onClick={openNewProject}><Plus size={18}/>{t("새 프로젝트")}</button><div className="sidebar-label projects-label">{t("PROJECTS")}</div><SidebarProjects projects={projects} activeId={project?.id} disabled={navigationLocked} onOpen={p=>void openProject(p)} onDelete={setDeleteTarget} onRename={setRenameTarget}/><button className="nav-button settings-nav" disabled={locked} onClick={()=>setSettingsOpen(true)}><SettingsIcon size={17}/>{t("설정")}</button><div className="local-badge"><i/>{t("내 컴퓨터에서 생성")}</div></SidebarPane>
     <main className="main-workspace" data-music-project={project?.id??""} data-speech={!!project&&speechOpen}><header className="app-header"><div className="breadcrumb">{project?<><button disabled={locked} aria-label={t("홈으로")} onClick={()=>void goHome()}><ArrowLeft size={16}/></button><span>{t("프로젝트")}</span><ChevronRight size={13}/><strong>{project.name}</strong><button className="icon-button project-delete-current" disabled={locked} aria-label={t("현재 프로젝트 삭제")} title={t("프로젝트 삭제")} onClick={()=>setDeleteTarget(project)}><Trash2 size={15}/></button></>:<><span>{t("나의 스튜디오")}</span><ChevronRight size={13}/><strong>{t("홈")}</strong></>}</div>{<div className="generation-tabs" onClickCapture={event=>{if(!(event.target as HTMLElement).closest('[data-mcp-edit-tab]'))setMcpEditingOpen(false)}}><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='image':homeFeature==='image')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('image')}><ImageIcon size={16}/>{t("이미지 생성")}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='video':homeFeature==='video')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('video')}><Film size={16}/>{t("비디오 생성")}</button><button className={(project?speechOpen:homeFeature==='voice')?'selected':''} aria-pressed={project?speechOpen:homeFeature==='voice'} disabled={navigationLocked} onClick={()=>chooseFeature('voice')}><Mic size={16}/>{language==='ko'?'음성 생성':'Speech generation'}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='upscale':homeFeature==='upscale')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('upscale')}><Expand size={16}/>{t("업스케일")}</button><button className={(project?!mcpEditingOpen&&!speechOpen&&tab==='cut':homeFeature==='cut')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('cut')}><Scissors size={16}/>{t("컷 편집")}</button><button data-mcp-edit-tab className={(project?mcpEditingOpen:homeFeature==='hyperframes')?'selected':''} disabled={navigationLocked} onClick={()=>chooseFeature('hyperframes')}><Scissors size={16}/>편집</button>{!project&&<button className={homeFeature==='music'?'selected':''} onClick={()=>chooseFeature('music')}><Music2 size={16}/>노래 생성</button>}</div>}<span className="header-status"><span className="header-status-label" aria-hidden="true"><i/>{readyLabel}</span><ResourceStatus value={resources} readyLabel={readyLabel}/></span></header>
-      {openingProject&&<div className="project-opening-status" role="status"><LoaderCircle size={16} aria-hidden="true"/>
-        <strong>{language==='ko'?'프로젝트 로딩 중':'Loading project'}</strong><span title={openingProject.name}>{openingProject.name}</span></div>}
+      {(openingProject||projectListLoading)&&<ProjectLoading percent={openingProject?projectOpenProgress:projectListProgress} name={openingProject?.name}/>}
       <RequestNotice/>
       {ready&&<WorkflowMonitor projectId={project?.id??null} getUiContext={getUiContext} onJob={job.observe} onResults={workflow=>refreshWorkflowResults(workflow?.request_id).catch(value=>setNotice(errorText(value)))}/>}
       {operations.error&&<div className="operation-error" role="status">{t(operations.error)}<button className="text-button" onClick={operations.clearError}>{t("닫기")}</button></div>}
@@ -556,7 +569,7 @@ function App({initialPrefs}:{initialPrefs:AppPreferences}) {
       {project&&!speechOpen&&!mcpEditingOpen&&tab==='image'&&!selectedImageReady(health,image)&&<FeaturePreparation key="image" feature="image" recheck disabled={locked}/>}
       {project&&<Speech key={project.id} projectId={project.id} visible={speechOpen} disabled={otherLocked} onBusy={setSpeechBusy} onReady={setSpeechReady}/>}
       {project&&<div className="creation-tools"><button className="secondary" disabled={locked} onClick={()=>{setEditing(null);setComposerOpen(true)}}><Plus size={16}/>{t("목록에 추가")}</button><button className="secondary queue-open-button" disabled={!queue.value} onClick={()=>setQueueOpen(true)}><ListOrdered size={17}/>{t("생성 목록 ")}<span>{t("생성대기 ")}{queueGroups(queue.value?.items||[]).waiting.length}</span><span>{t("생성완료 ")}{queueGroups(queue.value?.items||[]).completed.length}</span>{queue.active&&<i className="queue-active-dot"/>}</button><button className="secondary mcp-connect-button" onClick={()=>{setSettingsTab('agent');setSettingsOpen(true)}}><Bot size={17}/>MCP 연결</button></div>}
-      {!project?<div className="home-agent-workspace"><div>{homeFeature&&<FeaturePreparation key={homeFeature} feature={homeFeature} showReady/>}<Home projects={projects} onOpen={p=>void openProject(p)} onNew={openNewProject} onDelete={setDeleteTarget} disabled={locked}/></div></div>:mcpEditingOpen?<McpEditingPanel key={project.id} projectId={project.id}/>:<WorkspacePanes onController={registerLayout} onLayout={observeLayout} agent={null}>{tab==='cut'&&cut?<CutEdit key={project.id} selectedAnalysisId={selectedCutAnalysis} onSelection={setCutSelection} project={project} value={cut} onChange={value=>{++userDraftEpoch.current;setCut(value)}} active={locked} job={currentJob} onRun={async request=>{await job.start('cut',request)}} onCancel={cancel}/>:tab==='video'&&video?<VideoGeneration onReferenceSelection={setReferenceSelection} advancedOpen={advancedOpen} onAdvancedOpen={setAdvancedOpen} queueCount={queueGroups(queue.value?.items||[]).waiting.length} draftCache={videoDraftCache.current} models={models} onImport={importImages} modelReady={!!selectedModel?.ready} project={project} value={video} onChange={changeVideo} active={locked} job={currentJob} h3Queue={video.model_id==='minimax-h3'?queue.value:null} onImage={chooseImage} onProject={updateProject} onContinue={job.continueVideo} onRemake={remakeVideo} selectedSourceId={continuationSource?.id} onSelectSource={selectContinuation} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>:tab==='upscale'&&upscale?<Upscale onReferenceSelection={setReferenceSelection} queueCount={queueGroups(queue.value?.items||[]).waiting.length} project={project} value={upscale} sources={sources} ready={upscaleReady} active={locked} job={currentJob} onChange={value=>{++userDraftEpoch.current;setUpscale(value)}} onImport={importUpscaleMedia} onPhotoImport={importUpscalePhoto} onReference={referenceForUpscale} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>:image&&<ImageGeneration key={project.id} selectedSourceId={continuationSource?.id} onSelectSource={selectContinuation} queueCount={queueGroups(queue.value?.items||[]).waiting.length} onMakeVideo={result=>void makeVideoFromImage(result)} modelReady={health.image_ready} onReadyChange={()=>{void api<Health>('/health').then(setHealth).catch(error=>setNotice(errorText(error)))}} onImport={importImages} onProject={updateProject} project={project} value={image} onChange={changeImage} active={locked} job={currentJob} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>}</WorkspacePanes>}</main>
+      {!project?<div className="home-agent-workspace"><div>{homeFeature&&<FeaturePreparation key={homeFeature} feature={homeFeature} showReady/>}<Home loading={projectListLoading} projects={projects} onOpen={p=>void openProject(p)} onNew={openNewProject} onDelete={setDeleteTarget} disabled={locked}/></div></div>:mcpEditingOpen?<McpEditingPanel key={project.id} projectId={project.id}/>:<WorkspacePanes onController={registerLayout} onLayout={observeLayout} agent={null}>{tab==='cut'&&cut?<CutEdit key={project.id} selectedAnalysisId={selectedCutAnalysis} onSelection={setCutSelection} project={project} value={cut} onChange={value=>{++userDraftEpoch.current;setCut(value)}} active={locked} job={currentJob} onRun={async request=>{await job.start('cut',request)}} onCancel={cancel}/>:tab==='video'&&video?<VideoGeneration onReferenceSelection={setReferenceSelection} advancedOpen={advancedOpen} onAdvancedOpen={setAdvancedOpen} queueCount={queueGroups(queue.value?.items||[]).waiting.length} draftCache={videoDraftCache.current} models={models} onImport={importImages} modelReady={!!selectedModel?.ready} project={project} value={video} onChange={changeVideo} active={locked} job={currentJob} h3Queue={video.model_id==='minimax-h3'?queue.value:null} onImage={chooseImage} onProject={updateProject} onContinue={job.continueVideo} onRemake={remakeVideo} selectedSourceId={continuationSource?.id} onSelectSource={selectContinuation} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>:tab==='upscale'&&upscale?<Upscale onReferenceSelection={setReferenceSelection} queueCount={queueGroups(queue.value?.items||[]).waiting.length} project={project} value={upscale} sources={sources} ready={upscaleReady} active={locked} job={currentJob} onChange={value=>{++userDraftEpoch.current;setUpscale(value)}} onImport={importUpscaleMedia} onPhotoImport={importUpscalePhoto} onReference={referenceForUpscale} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>:image&&<ImageGeneration key={project.id} selectedSourceId={continuationSource?.id} onSelectSource={selectContinuation} queueCount={queueGroups(queue.value?.items||[]).waiting.length} onMakeVideo={result=>void makeVideoFromImage(result)} modelReady={health.image_ready} onReadyChange={()=>{void api<Health>('/health').then(setHealth).catch(error=>setNotice(errorText(error)))}} onImport={importImages} onProject={updateProject} project={project} value={image} onChange={changeImage} active={locked} job={currentJob} onGenerate={()=>void generate('single')} onGenerateQueue={()=>void generate('queue')} onCancel={cancel}/>}</WorkspacePanes>}</main>
     {referencesOpen&&project&&<ReferencePicker projectId={project.id} capacity={null} onController={registerReferences} onSelection={setReferenceSelection} onDeleted={updateProject} onSelect={(_paths,value)=>updateProject(value)} onClose={()=>setReferencesOpen(false)}/>}
     {preview&&<AssetPreview value={preview} onReady={key=>{previewReady.current=key}} onError={value=>{previewError.current=value}} onClose={closePreview}/>}
     {newOpen&&<div className="modal-overlay"><form className="modal small-modal" onSubmit={e=>{e.preventDefault();void createProject()}}><button type="button" className="icon-button close" aria-label={t("새 프로젝트 닫기")} onClick={()=>setNewOpen(false)}><X size={19}/></button><p className="eyebrow">{t("A NEW BEGINNING")}</p><h2>{t("새 프로젝트")}</h2><p className="muted">{t("만들 이미지와 영상을 한곳에 모아두세요.")}</p><label className="stacked-label" htmlFor="project-name">{t("프로젝트 이름")}</label><input autoFocus id="project-name" placeholder={t("새 프로젝트")} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/><footer className="modal-footer"><button type="button" className="secondary" onClick={()=>setNewOpen(false)}>{t("취소")}</button><button className="primary" type="submit">{t("만들기")}</button></footer></form></div>}

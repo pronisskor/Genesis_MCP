@@ -3,6 +3,7 @@ import type { components } from '../generated/api'
 import {UiError} from './i18n'
 import {beginRequest,recordRequestFailure,recordRequestSuccess,clearProjectRequestIssues,requestOperation,type RequestDiagnostic} from './request-status'
 import type { CutRequest, CutSource, CutScript } from './cut-edit'
+import {jsonWithProgress} from './json-progress'
 
 type OptionalH3Fields = 'h3_first_pass_steps'|'h3_refine_steps'|'h3_randomize_seed'|'h3_audio_reference_ids'|'h3_reference_size_overrides'
 export type VideoRequest = Omit<Required<components['schemas']['VideoRequest']>, OptionalH3Fields> & Pick<components['schemas']['VideoRequest'], OptionalH3Fields> & { resolution: ResolutionRequest }
@@ -36,7 +37,7 @@ export function mcpEditingUrl(route:string):string {
 }
 export type Theme = 'light' | 'dark'
 export interface AppPreferences {language:'ko'|'en';theme:Theme|'system';zoom:number;notifications:{completed:boolean;failed:boolean;sound:boolean}}
-export interface UpdateStatus {currentVersion:string;state:'not_checked'|'checking'|'current'|'downloaded'|'not_published'|'authentication_required'|'failed'|'development'|'disabled';availableVersion:string|null;canCheck:boolean}
+export interface UpdateStatus {currentVersion:string;state:'not_checked'|'checking'|'current'|'available'|'downloading'|'downloaded'|'not_published'|'authentication_required'|'failed'|'development'|'disabled';availableVersion:string|null;canCheck:boolean;progress?:number|null;detail?:string|null}
 export interface AboutInfo {version:string;buildTime:string|null;releaseTrack?:string|null;buildId?:string|null;licenses:string;logs:string;notificationSupported:boolean;notificationDelivery:string}
 export type MaterialFile = {id:string;name:string;kind:'image'|'document';reference?:string;size_bytes:number}
 export type Material = {id:string;name:string;created_at:string;files:MaterialFile[];skipped:string[]}
@@ -53,6 +54,7 @@ export interface Bridge {
   about():Promise<AboutInfo>
   updateStatus():Promise<UpdateStatus>
   checkUpdates():Promise<UpdateStatus>
+  applyUpdate():Promise<{action:string;version?:string}>
   openAppFolder(target:'logs'|'output'):Promise<void>
   notificationTest():Promise<{supported:boolean;delivery:string}>
   theme(): Promise<Theme>
@@ -100,9 +102,9 @@ function projectRequestWait(projectId:string|undefined,deleting:boolean){
   if(current?.deleted)throw Object.assign(new Error(''),{reportedGlobally:true})
   return deleting?undefined:current?.done
 }
-export function api<T>(route: string, body?: unknown, method?: string, signal?: AbortSignal): Promise<T> {
+export function api<T>(route: string, body?: unknown, method?: string, signal?: AbortSignal, progress?:(fraction:number)=>void): Promise<T> {
   const match=method==='DELETE'?route.match(/^\/projects\/([^/?]+)$/):null
-  if(!match)return request<T>(route,body,method,signal)
+  if(!match)return request<T>(route,body,method,signal,progress)
   const projectId=match[1],current=projectDeletions.get(projectId)
   if(current?.request)return current.request as Promise<T>
   if(current?.deleted)return Promise.resolve({deleted:true,project_id:projectId} as T)
@@ -119,7 +121,7 @@ export function api<T>(route: string, body?: unknown, method?: string, signal?: 
   state.request=deletion
   return deletion
 }
-async function request<T>(route: string, body?: unknown, method?: string, signal?: AbortSignal): Promise<T> {
+async function request<T>(route: string, body?: unknown, method?: string, signal?: AbortSignal, progress?:(fraction:number)=>void): Promise<T> {
   if (!connection) throw new UiError('Genesis 서비스가 연결되지 않았습니다.')
   const verb=method || (body === undefined ? 'GET' : 'POST'),key=verb+' '+route.split('?')[0],serial=beginRequest(key),operation=requestOperation(route,verb)
   const report=(value:RequestDiagnostic|null)=>{if(value)void window.genesis?.reportRequestIssue?.(value).catch(()=>{})}
@@ -136,10 +138,11 @@ async function request<T>(route: string, body?: unknown, method?: string, signal
     body: raw ? body : body === undefined ? undefined : JSON.stringify(body), signal })}
   catch(error){if(signal?.aborted)throw error;throw await failed('network')}
   let value
-  try{value=await response.json()}catch(error){if(signal?.aborted)throw error;throw await failed('response',response.status)}
+  try{value=await jsonWithProgress(response,progress)}catch(error){if(signal?.aborted)throw error;throw await failed('response',response.status)}
   for(let pending;pending=projectRequestWait(projectId,deleting);)await pending
   if (!response.ok) {
-    const detail=value&&typeof value==='object'?(typeof value.detail==='string'?value.detail:typeof value.detail?.message==='string'?value.detail.message:value.error?.message):undefined
+    const failure=value as {detail?:string|{message?:string};error?:{message?:string}}|null
+    const detail=failure&&typeof failure==='object'?(typeof failure.detail==='string'?failure.detail:typeof failure.detail?.message==='string'?failure.detail.message:failure.error?.message):undefined
     throw await failed('http',response.status,typeof detail==='string'?detail:'')
   }
   report(recordRequestSuccess(key,serial))
