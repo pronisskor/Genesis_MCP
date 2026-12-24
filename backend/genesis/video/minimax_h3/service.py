@@ -60,13 +60,12 @@ class H3Service:
             continuing = isinstance(request, H3ContinuationInput)
             projects = ProjectStore(self.workspace.parent.parent)
             details, input_metadata = [], {}
-            if not continuing or request.queued_scene:
-                sizes = reference_boxes(resolution, request)
-                try:
-                    input_metadata = projects.get(request.project_id).input_metadata
-                except FileNotFoundError:
-                    # Standalone workflow runs may supply files without a project manifest.
-                    pass
+            sizes = reference_boxes(resolution, request)
+            try:
+                input_metadata = projects.get(request.project_id).input_metadata
+            except FileNotFoundError:
+                # Standalone workflow runs may supply files without a project manifest.
+                pass
             copied_refs = []
             (run_dir / "input").mkdir()
             for index, reference in enumerate(refs, 1):
@@ -75,16 +74,10 @@ class H3Service:
                 if not source.is_file():
                     raise ValueError("H3 참조 사진 파일이 없습니다.")
                 copied = run_dir / "input" / (f"reference-{index:02d}" + source.suffix.lower())
-                if continuing and index == 1:
-                    shutil.copy2(source, copied)
-                    if request.queued_scene:
-                        dimensions = [resolution.final_width, resolution.final_height]
-                        details.append({'name': 'continuation-start.png', 'original': dimensions, 'prepared': dimensions})
-                else:
-                    photo = input_metadata.get(reference, {})
-                    role = reference_role(photo, source.name)
-                    copied, detail = prepare_reference(source, copied, role, sizes)
-                    details.append({**detail, 'name': photo.get('name') or source.name})
+                photo = input_metadata.get(reference, {})
+                role = "scene" if continuing and index == 1 else reference_role(photo, source.name)
+                copied, detail = prepare_reference(source, copied, role, sizes)
+                details.append({**detail, 'name': photo.get('name') or source.name})
                 copied_refs.append(copied)
             audio_references = []
             if audio_ids := getattr(request, 'h3_audio_reference_ids', ()):

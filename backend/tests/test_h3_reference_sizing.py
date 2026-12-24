@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -138,6 +139,74 @@ class H3ReferenceSizingTests(unittest.TestCase):
                         engine.generate(request, stop, lambda: False)
             with Image.open(path) as untouched:
                 self.assertEqual(untouched.size, (2048, 1024))
+
+    def test_continuation_frame_uses_background_size_before_comfy_loads(self):
+        from genesis.storage.projects import ProjectStore
+        from genesis.video.minimax_continuation import H3ContinuationInput
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            projects = ProjectStore(root / "data")
+            project = projects.create("H3 continuation")
+            sources = [root / name for name in ("CHAR_last.png", "CHAR_actor.png", "PROP_car.png")]
+            colors = ("blue", "red", "green")
+            for source, color in zip(sources, colors):
+                Image.new("RGB", (1024, 1024), color).save(source)
+            paths = [projects.import_input(project.id, source) for source in sources]
+            modules = {
+                "provider": SimpleNamespace(readiness=lambda *_args, **_kwargs: {"ready": True}),
+                "runtime_identity": SimpleNamespace(validate_runtime=lambda value: value,
+                                                    runtime_metadata=lambda *_args: {}),
+                "owned_server": SimpleNamespace(), "ws_client": SimpleNamespace(),
+            }
+
+            def capture(_root, **args):
+                self.assertTrue(args["continuation"])
+                self.assertEqual(args["prompt"], request.prompt)
+                self.assertEqual(len(args["references"]), 3)
+                for index, (prepared, size, color) in enumerate(zip(args["references"], expected, colors), 1):
+                    self.assertEqual(prepared.name, f"reference-{index:02d}.png")
+                    with Image.open(prepared) as image:
+                        self.assertEqual(image.size, size)
+                        self.assertEqual(image.getpixel((0, 0)), Image.new("RGB", (1, 1), color).getpixel((0, 0)))
+                return {}, {}
+
+            def stop(_state):
+                raise StopBeforeInference
+
+            modules["graph"] = SimpleNamespace(build_graph=capture)
+            cases = (
+                ("540p", "16:9", (1024, 576), {}, (569, 320), 384, 224),
+                ("720p", "16:9", (1280, 704), {}, (698, 384), 512, 224),
+                ("1080p", "16:9", (1920, 1088), {}, (1016, 576), 640, 320),
+                ("720p", "9:16", (704, 1280), {}, (384, 698), 512, 224),
+                ("720p", "16:9", (1280, 704), {"background": 512}, (931, 512), 512, 224),
+                ("720p", "16:9", (1280, 704), {"auto_offset": 96}, (873, 480), 608, 320),
+                ("720p", "16:9", (128, 64), {}, (128, 64), 512, 224),
+            )
+            with patch.object(service, "_load", side_effect=lambda _root, name: modules[name]):
+                engine = service.H3Service(root, root, root / "data/jobs/workspace")
+                for queued in (True, False):
+                    for preset, ratio, original, override, frame_size, character, prop in cases:
+                        with self.subTest(queued=queued, preset=preset, ratio=ratio, override=override, original=original):
+                            Image.new("RGB", original, colors[0]).save(paths[0])
+                            before = [Path(path).read_bytes() for path in paths]
+                            expected = (frame_size, (character, character), (prop, prop))
+                            request = H3ContinuationInput(
+                                project_id=project.id, prompt="Continue <Picture 1> with <Picture 2> and <Picture 3>.",
+                                sampler="lcm", reference_image_paths=paths, queued_scene=queued,
+                                resolution={"preset": preset, "ratio": ratio},
+                                h3_reference_size_overrides={preset: override},
+                            )
+                            with self.assertRaises(StopBeforeInference):
+                                engine.generate(request, stop, lambda: False)
+                            self.assertEqual([Path(path).read_bytes() for path in paths], before)
+                            self.assertEqual(request.reference_image_paths, paths)
+                metadata_paths = list((root / "data/h3-runs").glob("*/metadata.json"))
+                self.assertEqual(len(metadata_paths), 2 * len(cases))
+                for metadata_path in metadata_paths:
+                    detail = json.loads(metadata_path.read_text(encoding="utf-8"))["h3_reference_sizes"][0]
+                    self.assertEqual(detail["role"], "scene")
 
     def test_role_api_preview_and_queue_copy(self):
         environment = {"GENESIS_RELEASE_TRACK": "minimax-h3-16gb", "GENESIS_MCP_SERVICE": "1"}
