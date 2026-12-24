@@ -18,7 +18,8 @@ class PublishTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.output = Path(directory.name)
+        # Match the resolved output directory used by the release CLI, including Windows short paths.
+        self.output = Path(directory.name).resolve()
         self.commit = '1' * 40
         self.version = '0.9.1'
         self.archive = self.output / f'Genesis-MCP-{self.version}-program.zip'
