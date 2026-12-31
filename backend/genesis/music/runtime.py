@@ -1,5 +1,5 @@
 """Small parent-side music runner. CUDA lives only in the owned child."""
-import importlib.util,json,os,secrets,socket,subprocess,sys,time,urllib.request,urllib.error
+import json,os,secrets,socket,subprocess,sys,time,urllib.request,urllib.error
 from pathlib import Path
 from uuid import uuid4
 from .graph import MODELS,build
@@ -84,10 +84,8 @@ class Runner:
                 except (urllib.error.URLError,TimeoutError,ConnectionError):time.sleep(.3)
             else:raise TimeoutError('노래 실행 준비 시간이 초과됐습니다.')
             client=uuid4().hex
-            event_file=runtime.parent/'backend/genesis/video/minimax_h3/ws_client.py'
-            spec=importlib.util.spec_from_file_location('genesis_music_events',event_file)
-            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-            events=module.Events(self.port,client)
+            from genesis.video.minimax_h3.ws_client import Events
+            events=Events(self.port,client)
             response=self.call('/prompt',{'prompt':graph,'client_id':client},timeout=30)
             identity=response['prompt_id'];emit('generating',.08)
             node=None

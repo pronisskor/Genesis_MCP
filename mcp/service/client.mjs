@@ -56,6 +56,7 @@ export async function acquireService(configuration,{role='gui',grantId,grantToke
  let released=false;
  const endHeartbeat=()=>{released=true;clearInterval(heartbeat);};
  return {...lease,status:()=>control(found.info,'status'),
+  validate:async()=>{if(released)throw Object.assign(Error('SESSION_MISSING'),{code:'SESSION_MISSING'});return control(found.info,'heartbeat',{id:lease.id});},
   release:async()=>{if(released)return;endHeartbeat();await control(found.info,'release',{id:lease.id});},
   shutdown:async()=>{
    if(released)return;

@@ -11,6 +11,18 @@
 
 각 클라이언트에서 지원하는 로컬 연결 방식은 공식 문서에서 확인할 수 있다. [Codex MCP 설정](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), [Claude Desktop MCP 설정](https://code.claude.com/docs/en/desktop), [Antigravity MCP 설정](https://antigravity.google/docs/mcp/).
 
+## 연결 복구와 기능 준비 확인 — 0.1.17부터
+
+기존 MCP 연결값과 권한 파일을 계속 사용한다. 이전 버전의 연결이 이미 실패한 채 남아 있다면 앱을 업데이트한 뒤 에이전트 앱의 Genesis MCP 연결을 한 번 다시 연결하거나 에이전트 앱을 다시 연다. 이후 서비스 재시작이나 세션 만료는 같은 연결에서 자동으로 복구한다. 회수한 권한은 복구하지 않는다.
+
+에이전트는 먼저 `genesis_status`를 호출한다. `backend_ready=false`이고 `backend_starting=true`이면 잠시 기다린 뒤 상태를 다시 확인한다. `BACKEND_STARTING`은 설치가 필요하다는 뜻이 아니다. `BACKEND_START_FAILED`는 앱 실행 서비스 시작 실패다. `NEEDS_SETUP`은 선택한 기능의 준비가 필요하다는 뜻이다.
+
+각 `features.<기능>.ready`가 실제 실행 준비 여부다. `setup.available`은 선택 설치를 제공하는지, `setup.reason`은 제공하지 않는 이유다. `setup.download_bytes`는 해당 기능의 전체 설치 계획에 대한 최대 다운로드 크기이며 이번에 실제로 받아야 하는 크기와 다를 수 있다. `genesis_setup`의 `manifest`와 `status`로 자세히 확인한다. 모든 기능을 허용한 연결도 모든 모델이 설치되었다는 뜻은 아니다. 사용자 동의 없이 전체 모델을 한꺼번에 받지 않는다.
+
+응답을 기다리다가 연결이 끊겼다면 새 요청 키로 생성하지 않는다. `REQUEST_INTERRUPTED`를 받았을 때는 기존 작업 ID로 조회하거나 **같은 요청 키와 같은 입력**으로 접수 기록을 확인한다. 앱은 접수한 작업을 중복 생성하지 않는다. 생성 중지에는 `genesis_job.cancel` 또는 `genesis_queue.stop`을 명시적으로 사용한다.
+
+전체 기능의 도구와 호출 순서는 [기능별 MCP 사용 안내](capabilities.md)를 따른다. 0.1.17은 Python을 별도 설치한 폴더에서도 노래 기능이 앱의 통신 코드를 사용하도록 수정했다. 모델·노래 그래프·계산 단계는 변경하지 않았다.
+
 ## 앱 업데이트 선택 실행 — 0.1.16부터
 
 앱 정보에서 **업데이트 확인**을 누르면 새 버전이 있는지만 확인한다. 새 버전이 표시된 뒤 **업데이트**를 클릭해야 다운로드·검증·프로그램 교체와 재시작이 진행된다. 프로그램을 열거나 MCP를 연결하는 것만으로 다운로드하거나 적용하지 않는다. 이전에 받아 둔 업데이트도 사용자의 클릭을 기다린다. 생성 작업이나 다른 MCP 연결이 사용 중이면 이를 종료한 뒤 다시 업데이트한다.

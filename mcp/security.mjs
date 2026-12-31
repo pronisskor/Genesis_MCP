@@ -7,7 +7,8 @@ import {secureDirectory,writePrivate,secret,sameSecret,unlinked} from './service
 export const fail=code=>Object.assign(Error(code),{code});
 const messages={PERMISSION_DENIED:'앱의 MCP 연결 설정에서 프로젝트·기능 권한을 확인하세요.',REQUEST_CONFLICT:'같은 요청 키에 다른 입력을 사용할 수 없습니다.',NEEDS_SETUP:'선택한 기능의 실행환경을 먼저 준비하세요.',SERVICE_DRAINING:'앱 업데이트가 끝난 뒤 다시 연결하세요.',INVALID_INPUT:'도구 입력 형식과 범위를 확인하세요.',UNKNOWN_TOOL:'등록된 도구를 선택하세요.',REQUEST_INTERRUPTED:'접수 기록의 처리 결과를 확인하세요. 같은 작업을 새 키로 반복하지 마세요.'};
 Object.assign(messages,{BUSY:'다른 생성 작업의 저장·정리가 끝난 뒤 같은 요청 키로 다시 시도하세요.',NOT_FOUND:'허용된 프로젝트에서 해당 자료나 작업을 찾을 수 없습니다.',LIMIT_EXCEEDED:'자료 용량 또는 조회 범위를 줄여 주세요.',REVISION_CONFLICT:'다른 곳에서 편집안이 바뀌었습니다. 최신 버전을 읽고 다시 저장하세요.'});
-export function publicError(error){const code=Object.hasOwn(messages,error?.code)?error.code:error instanceof z.ZodError?'INVALID_INPUT':'APP_REQUEST_FAILED';return {ok:false,error:{code,message:messages[code]||'앱 작업을 처리하지 못했습니다. 앱의 상태를 확인하세요.',retryable:['NEEDS_SETUP','SERVICE_DRAINING','BUSY'].includes(code)}};}
+Object.assign(messages,{BACKEND_STARTING:'앱의 실행 서비스를 시작하고 있습니다. 잠시 후 genesis_status로 준비 상태를 다시 확인하세요.',BACKEND_START_FAILED:'앱의 실행 서비스를 시작하지 못했습니다. 앱을 다시 열고 상태를 확인하세요.'});
+export function publicError(error){const code=Object.hasOwn(messages,error?.code)?error.code:error instanceof z.ZodError?'INVALID_INPUT':'APP_REQUEST_FAILED';return {ok:false,error:{code,message:messages[code]||'앱 작업을 처리하지 못했습니다. 앱의 상태를 확인하세요.',retryable:['NEEDS_SETUP','SERVICE_DRAINING','BUSY','BACKEND_STARTING','BACKEND_START_FAILED'].includes(code)}};}
 export function publicData(value,field=''){
  const hidden=/^(?:token|session_token|api_key|password|credential|credentials|authorization|executable|python|runtime_root|identity_path|connection|headers|import_roots)$/i;
  if(field==='inline_image'&&value&&typeof value==='object'){

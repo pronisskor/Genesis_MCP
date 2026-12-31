@@ -8,6 +8,7 @@ import {parseCall,requirement} from '../contracts.mjs';
 import {GrantStore,effectKey,fail,publicData,publicError} from '../security.mjs';
 import {beginMaintenance,assertAvailable,replaceConfiguration} from './maintenance.mjs';
 import {pathToFileURL} from 'node:url';
+import {appVersion} from './version.mjs';
 const terminal=new Set(['completed','failed','cancelled','interrupted']);
 const respond=(res,status,value)=>{const body=JSON.stringify(value);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});res.end(body);};
 async function jsonBody(req,maximum=1048576){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maximum)throw Object.assign(Error('요청 크기를 확인하세요.'),{status:413});chunks.push(chunk);}return chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};}
@@ -155,16 +156,28 @@ export class ServiceBroker{
   }finally{this.inflight--;this.lastUse=Date.now();}
  }
  async dispatch(tool,args,grant){
-  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return {...this.readiness(),version:'0.1.14',generation_admitted:false};
+  if(tool==='genesis_status'&&(!grant||!this.backend.connection))return this.statusDetails({...this.readiness(),generation_admitted:false},grant);
   if(tool==='genesis_setup')return this.setup(args,grant);
-  if(!this.backend.connection)throw fail('NEEDS_SETUP');
+  if(!this.backend.connection){const state=this.readiness().state;throw fail(state==='starting'?'BACKEND_STARTING':state==='failed'?'BACKEND_START_FAILED':'NEEDS_SETUP');}
   const context={installation_id:this.paths.id,grant_id:grant.id,projects:grant.projects,project_scope:grant.project_scope??'selected',rights:grant.rights,features:grant.features,setup_features:grant.setup_features,allow_create:grant.allow_create,import_roots:grant.import_roots};
   const key=requirement(tool,args).mutating?effectKey(this.paths.id,grant.id,tool,args):null;
   const response=await this.backend.fetch('/_mcp/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args,grant:context,effect_key:key})});
   const value=await response.json();if(!response.ok||!value.ok)throw fail(value.error?.code||'APP_REQUEST_FAILED');
   if(Buffer.byteLength(JSON.stringify(value.data))>1048576)throw fail('RESPONSE_TOO_LARGE');
   if(tool==='genesis_projects'&&args.action==='create'&&value.data.project_id)this.grants.addCreatedProject(grant.id,value.data.project_id);
+  if(tool==='genesis_status')return this.statusDetails(value.data,grant);
   return value.data;
+ }
+ async statusDetails(value,grant){
+  const provider=await this.loadProvider(),features={...value.features};
+  if(provider?.dispatch)for(const feature of ['video','image','voice','music','upscale','cut','editing']){
+   const setupFeature=feature==='editing'?'hyperframes':feature;
+   const manifest=await provider.dispatch({action:'manifest',feature:setupFeature},this.providerContext(grant));
+   const status=features[feature]||{ready:false};
+   const missing=manifest.missing.filter(item=>item!=='Python 실행환경'||!this.backend.configured());
+   features[feature]={...status,setup:{feature:setupFeature,available:status.ready||manifest.available,missing:status.ready?[]:missing,reason:status.ready?null:manifest.reason,download_bytes:manifest.download_bytes}};
+  }
+  return {...value,version:appVersion(this.configuration),features};
  }
  async loadProvider(){
   if(!this.setupProvider){
