@@ -45,6 +45,21 @@ export class GrantStore{
   try{this.save();}catch(error){this.rows[identity]=row;throw error;}
   return this.summary(updated);
  }
+ allowImportFolder(identity,directory){
+  const row=this.get(identity);
+  if(typeof directory!=='string'||!directory||directory.length>1000||!path.isAbsolute(directory))throw fail('INVALID_INPUT');
+  let folder;
+  try{folder=fs.realpathSync.native(unlinked(directory));if(!fs.statSync(folder).isDirectory())throw fail('INVALID_INPUT');}
+  catch{throw fail('INVALID_INPUT');}
+  const equal=value=>process.platform==='win32'?value.toLowerCase():value;
+  if(row.import_roots.some(root=>equal(root.path)===equal(folder)))return this.summary(row);
+  if(row.import_roots.length>=20)throw fail('LIMIT_EXCEEDED');
+  const ids=new Set(row.import_roots.map(root=>root.id));let number=1;while(ids.has('folder-'+number))number++;
+  const updated={...row,import_roots:[...row.import_roots,{id:'folder-'+number,path:folder}]};
+  this.rows[identity]=updated;
+  try{this.save();}catch(error){this.rows[identity]=row;throw error;}
+  return this.summary(updated);
+ }
  revoke(identity){const row=this.rows[identity];if(!row)throw fail('PERMISSION_DENIED');row.revoked=true;row.revoked_at=new Date().toISOString();this.save();return {revoked:true};}
  authenticate(identity,token){const row=this.rows[identity];if(!row||row.revoked||row.installation_id!==this.paths.id||typeof token!=='string'||!sameSecret(tokenHash(token),row.token_hash))throw fail('PERMISSION_DENIED');return row.id;}
  get(identity){const row=this.rows[identity];if(!row||row.revoked)throw fail('PERMISSION_DENIED');return row;}

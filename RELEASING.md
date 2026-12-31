@@ -46,6 +46,8 @@ python scripts/mcp/distribution/publish.py update --output $releaseDir --commit 
 
 ## 4. 공개 업데이트 확인
 
+- 실제 구버전 설치 EXE에서 새 공개 파일로 이동하는 검증은 `node tests/mcp/packaging/public-update.cjs build/mcp-public-0118 build/mcp-public-0117`처럼 새 버전·이전 버전 출력 폴더 순서로 실행합니다. 이전 EXE의 실제 코드를 열어 앱 정보의 확인·업데이트 버튼을 사용하고, 실제 프로젝트·연결 권한·인증키 보존, 재시작 후 기존 MCP 연결과 사진 가져오기를 확인합니다. 결과는 새 출력 폴더의 `PUBLIC_UPDATE_VERIFIED.json`에 저장합니다. 게시 전에는 끝에 `--local-feed`를 붙여 같은 빌드를 로컬 피드로 검증할 수 있으며 이 결과는 `MCP_UPDATE_LOCAL_VERIFIED.json`으로 구분합니다.
+
 - 새 정책의 실제 Windows 앱 검증은 `node tests/mcp/packaging/manual-windows.cjs build/mcp-public-0116`을 기준으로 빌드 폴더를 바꿔 실행합니다. 시작과 확인 버튼에서 ZIP을 받지 않는지, 재실행 뒤에도 클릭을 기다리는지와 명시적인 업데이트 클릭 후 교체·재시작·데이터 보존을 확인합니다. 이전 버전 표시는 fixture이므로 실제 구버전에서 공개 최신 파일로 이동하는 시험과 구분합니다.
 
 - [최신 공개 릴리스](https://github.com/pronisskor/Genesis_MCP/releases/latest)에서 버전, 업데이트 파일, **MCP 사용 변경**과 해당 버전의 사용 안내 링크를 확인합니다. 게시 후 공개 확인에서 연결 오류가 나면 **같은 빌드와 같은 명령**으로 다시 실행합니다. 스크립트는 이미 올라간 파일의 SHA256을 대조하고 공개 확인을 이어갑니다.

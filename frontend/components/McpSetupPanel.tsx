@@ -4,11 +4,18 @@ import {getProjectNavigator} from '../lib/h3-project-navigation'
 import {FeaturePreparation,featureInstalledEvent} from './FeaturePreparation'
 import '../mcp-connections.css'
 type ProjectScope='all'|'selected'
-type Grant={id:string;name:string;projects:string[];project_scope?:ProjectScope;features:string[];allow_create:boolean;revoked:boolean}
+type Grant={id:string;name:string;projects:string[];project_scope?:ProjectScope;features:string[];allow_create:boolean;revoked:boolean;import_roots?:{id:string;name:string}[]}
+type ImportRoot={id:string;path:string}
 type Runtime={node_ready:boolean;codex_config?:string;registration_available:boolean}
 type Description={server_id:string;command:string;args:string[];toml:string;json:string}
 const clients={codex:'Codex',claude:'Claude Desktop',antigravity:'Antigravity',generic:'기타 로컬 MCP 앱'} as const
 type Client=keyof typeof clients
+function appendFolder(current:ImportRoot[],folder:string){
+  if(current.some(root=>root.path===folder))return current
+  const ids=new Set(current.map(root=>root.id));let number=1
+  while(ids.has('folder-'+number))number++
+  return [...current,{id:'folder-'+number,path:folder}]
+}
 const features=[['video','영상 생성'],['image','이미지 생성'],['voice','음성 생성'],['music','노래 생성'],['upscale','업스케일'],['cut','기존 컷 편집'],['editing','HyperFrames 편집']] as const
 async function desktop<T>(value:Record<string,unknown>):Promise<T>{if(!window.genesis?.mcpSetup)throw Error('Genesis 데스크톱 앱에서 연결 설정을 열어주세요.');return await window.genesis.mcpSetup(value) as T}
 function projectAccess(grant:Grant){
@@ -28,7 +35,7 @@ export function McpSetupPanel(){
   const [projectScope,setProjectScope]=useState<ProjectScope>('all')
   const [selected,setSelected]=useState<string[]>([]),[chosenFeatures,setChosenFeatures]=useState<string[]>(['video','editing']),[modify,setModify]=useState(false),[generate,setGenerate]=useState(false),[allowCreate,setAllowCreate]=useState(false)
   const [client,setClient]=useState<Client|''>('')
-  const [name,setName]=useState(''),[roots,setRoots]=useState<{id:string;path:string}[]>([]),[installPermission,setInstallPermission]=useState(false)
+  const [name,setName]=useState(''),[roots,setRoots]=useState<ImportRoot[]>([]),[installPermission,setInstallPermission]=useState(false)
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[backend,setBackend]=useState(false)
   async function refresh(){
     const [projectRows,grantRows,health]=await Promise.all([getProjectNavigator().list(api),api<{items:Grant[]}>('/_gui/mcp/grants'),api<{backend_ready?:boolean;status:string}>('/health')])
@@ -72,6 +79,13 @@ export function McpSetupPanel(){
     setGrants(current=>current.map(grant=>grant.id===id?updated:grant))
     setNotice('이 연결에서 현재 프로젝트와 앞으로 만드는 프로젝트를 사용할 수 있습니다.')
   }
+  async function addFolder(id:string){
+    const folder=await window.genesis?.chooseMaterialFolder()
+    if(!folder)return
+    const updated=await api<Grant>('/_gui/mcp/import-root',{id,path:folder})
+    setGrants(current=>current.map(grant=>grant.id===id?updated:grant))
+    setNotice('자료 폴더를 허용했습니다. 기존 연결에서 바로 사용할 수 있습니다.')
+  }
   async function disconnect(id:string){
     await api('/_gui/mcp/revoke',{id})
     try{
@@ -100,13 +114,14 @@ export function McpSetupPanel(){
         <label><input type="checkbox" checked={allowCreate} onChange={e=>setAllowCreate(e.target.checked)}/>새 프로젝트 만들기 허용</label></div>
       <div><strong>허용 기능</strong><div className="mcp-feature-choices">{features.map(([id,label])=><label key={id}><input type="checkbox" checked={chosenFeatures.includes(id)} onChange={()=>setChosenFeatures(v=>toggle(v,id))}/>{label}</label>)}</div></div></div>
       <div className="mcp-permission-choices"><span>기본: 조회</span><label><input type="checkbox" checked={modify} onChange={e=>setModify(e.target.checked)}/>목록 등록·편집 허용</label><label><input type="checkbox" checked={generate} onChange={e=>setGenerate(e.target.checked)}/>생성 시작·취소 허용</label><label><input type="checkbox" checked={installPermission} onChange={e=>setInstallPermission(e.target.checked)}/>선택한 기능 설치 허용</label></div>
-      <div className="mcp-root-choices"><button onClick={()=>void act(async()=>{const folder=await window.genesis?.chooseMaterialFolder();if(folder)setRoots(v=>[...v,{id:'folder-'+(v.length+1),path:folder}])})}>가져올 자료 폴더 허용</button>{roots.map(root=><span key={root.id}>{root.path.split(/[\\/]/).pop()} <button aria-label="자료 폴더 권한 제거" onClick={()=>setRoots(v=>v.filter(r=>r.id!==root.id))}>×</button></span>)}</div>
+      <div className="mcp-root-choices"><button disabled={roots.length>=20} onClick={()=>void act(async()=>{const folder=await window.genesis?.chooseMaterialFolder();if(folder)setRoots(v=>appendFolder(v,folder))})}>가져올 자료 폴더 허용</button>{roots.map(root=><span key={root.id}>{root.path.split(/[\\/]/).pop()} <button aria-label="자료 폴더 권한 제거" onClick={()=>setRoots(v=>v.filter(r=>r.id!==root.id))}>×</button></span>)}</div>
       <button className="primary" disabled={!client||!runtime.registration_available||!chosenFeatures.length||!canChooseProject} onClick={()=>void act(create)}>연결 만들기</button>
     </fieldset>}
     <div className="mcp-grant-list"><h4>만든 연결 {activeGrants.length}개</h4>
       {activeGrants.map(grant=><article key={grant.id}>
-        <div><strong>{grant.name}</strong><small>{projectAccess(grant)} · 기능 {grant.features.length}개</small></div>
+        <div><strong>{grant.name}</strong><small>{projectAccess(grant)} · 기능 {grant.features.length}개 · 자료 폴더 {grant.import_roots?.length??0}개</small></div>
         {grant.project_scope!=='all'&&<button disabled={busy} onClick={()=>void act(()=>allowAll(grant.id))}>모든 프로젝트 허용</button>}
+        <button disabled={busy||(grant.import_roots?.length??0)>=20} onClick={()=>void act(()=>addFolder(grant.id))}>자료 폴더 추가</button>
         <button disabled={busy||!client||!runtime.node_ready} onClick={()=>void act(()=>copy(grant.id))}>연결값 복사</button>
         {client==='codex'&&<button disabled={busy||!runtime.node_ready} onClick={()=>void act(async()=>{
           await desktop({action:'register',id:grant.id})

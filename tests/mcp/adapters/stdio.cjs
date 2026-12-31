@@ -17,8 +17,27 @@ module.exports=async function stdioTest(configuration,out){
   const transport=new StdioClientTransport({command:selected.serviceNode.executable,args:[path.join(ROOT,'mcp/stdio.mjs'),'--config',broker.paths.configuration,'--grant-id',grant.id],env:{...Object.fromEntries(Object.entries(process.env).filter(([name,value])=>typeof value==='string'&&/^(SystemRoot|SystemDrive|USERPROFILE|APPDATA|LOCALAPPDATA|USERNAME|USERDOMAIN|PATH|TEMP|TMP|COMSPEC)$/i.test(name))),GENESIS_MCP_GRANT_TOKEN:grant.grant_token},cwd:ROOT,stderr:'pipe'});
   await client.connect(transport);
   const call=(name,args)=>client.callTool({name,arguments:args});
+  const status=(await call('genesis_status',{})).structuredContent;assert.equal(status.ok,true);
+  const permissions=status.data.permissions;assert.equal(permissions.allow_create,true);assert.deepEqual(permissions.setup_features,[]);
+  assert.deepEqual(permissions.asset_roots,[{root_id:'chosen',name:path.basename(chosen)}]);
+  assert(!JSON.stringify(status).includes(chosen));assert(!JSON.stringify(status).includes(grant.grant_token));
+  const rootId=permissions.asset_roots[0].root_id;
   const created=(await call('genesis_projects',{action:'create',request_key:'new-project',name:'SDK 실제 어댑터'})).structuredContent;assert.equal(created.ok,true);const project=created.data.project_id;
-  const imported=(await call('genesis_assets',{action:'import',project_id:project,request_key:'import',kind:'image',root_id:'chosen',relative_path:'pixel.png'})).structuredContent;assert.equal(imported.data.asset_id,'input:0');
+  const imported=(await call('genesis_assets',{action:'import',project_id:project,request_key:'import',kind:'image',root_id:rootId,relative_path:'pixel.png'})).structuredContent;assert.equal(imported.data.asset_id,'input:0');
+  const denied=(await call('genesis_assets',{action:'import',project_id:project,request_key:'unapproved-root',kind:'image',root_id:'not-approved',relative_path:'pixel.png'})).structuredContent;assert.equal(denied.error.code,'PERMISSION_DENIED');
+  const extra=path.join(out,'추가 자료');fs.mkdirSync(extra);fs.copyFileSync(path.join(chosen,'pixel.png'),path.join(extra,'other.png'));
+  const ownerRoot=async body=>{const response=await fetch(gui.baseUrl+'/_gui/mcp/import-root',{method:'POST',headers:{'X-Genesis-Token':gui.token,'Content-Type':'application/json'},body:JSON.stringify(body)});return {response,value:await response.json()}};
+  const added=await ownerRoot({id:grant.id,path:extra});assert.equal(added.response.status,200,'Existing connections must accept a user-selected material folder');assert(!JSON.stringify(added.value).includes(grant.grant_token));
+  const refreshed=(await call('genesis_status',{})).structuredContent.data.permissions;assert.equal(refreshed.asset_roots.length,2);
+  const extraId=refreshed.asset_roots.find(root=>root.name===path.basename(extra)).root_id;
+  const tagged=(await call('genesis_assets',{action:'import',project_id:project,request_key:'import-extra',kind:'image',root_id:extraId,relative_path:'other.png',h3_reference_tag:'BG'})).structuredContent;
+  assert(tagged,'Reference tags must be available through the actual SDK import schema');assert.equal(tagged.ok,true);assert.equal(tagged.data.asset_id,'input:1');
+  const importedAssets=(await call('genesis_assets',{action:'list',project_id:project})).structuredContent.data;assert.equal(importedAssets.items.find(row=>row.asset_id==='input:1').name,'BG_other.png');
+  assert.equal((await ownerRoot({id:grant.id,path:extra})).value.import_roots.length,2,'Selecting the same folder must not create duplicate entries');
+  assert.equal((await ownerRoot({id:grant.id,path:path.join(extra,'other.png')})).value.error.code,'INVALID_INPUT');
+  assert.equal(broker.grants.authenticate(grant.id,grant.grant_token),grant.id,'Adding a folder must preserve the existing connection token');
+  const remote=await acquireService(selected,{role:'mcp',grantId:grant.id,grantToken:grant.grant_token});
+  try{const response=await fetch(remote.baseUrl+'/_gui/mcp/import-root',{method:'POST',headers:{'X-Genesis-Token':remote.token,'Content-Type':'application/json'},body:JSON.stringify({id:grant.id,path:extra})});assert.equal(response.status,403,'An agent cannot grant itself another material folder')}finally{await remote.release()}
   const image=await call('genesis_assets',{action:'get',project_id:project,asset_id:'input:0'});assert(image.content.some(block=>block.type==='image'));assert.equal(image.structuredContent.data.preview_delivered,true);assert(!JSON.stringify(image).includes(grant.grant_token));
   const args={project_id:project,request_key:'real-adapter',kind:'image',request:{prompt:'CPU fixture through real MCP adapter',width:256,height:256}};
   const admitted=(await call('genesis_submit',args)).structuredContent;assert(admitted.data.accepted);
@@ -27,6 +46,6 @@ module.exports=async function stdioTest(configuration,out){
   const retried=(await call('genesis_submit',args)).structuredContent;assert.equal(retried.data.job_id,admitted.data.job_id);assert.equal(retried.data.state,'completed');
   const results=(await call('genesis_results',{action:'list',project_id:project})).structuredContent;assert.equal(results.data.total,1);
   const thumb=await call('genesis_results',{action:'thumbnail',project_id:project,result_id:results.data.items[0].result_id});assert(thumb.content.some(block=>block.type==='image'));
-  return {official_stdio_production_adapters:true,image_pixels_delivered:true,project_creation_scope_persisted:true,published_cpu_results:1};
+  return {official_stdio_production_adapters:true,image_pixels_delivered:true,project_creation_scope_persisted:true,published_cpu_results:1,authorized_import_root_discoverable:true,unapproved_root_rejected:true,owner_added_folder_without_reconnecting:true,agent_cannot_extend_folder_permission:true,h3_reference_tag_import:true};
  }finally{await client?.close().catch(()=>{});await gui.release().catch(()=>{});fs.writeFileSync(path.join(selected.dataRoot,'release-fixture-job'),'cleanup');await broker.close();}
 };

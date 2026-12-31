@@ -22,6 +22,11 @@ async function main(){
   let status=await call('genesis_status',{});assert.equal(status.version,build.version);assert.equal(status.backend_ready,true);assert.equal(status.features.cut.setup.available,false);assert.equal(status.features.upscale.setup.available,false);
   const a=await call('genesis_projects',{action:'create',request_key:'packaged-project-a',name:'Packaged MCP A'}),b=await call('genesis_projects',{action:'create',request_key:'packaged-project-b',name:'Packaged MCP B'});
   assert.equal((await call('genesis_projects',{action:'list'})).total,2);assert.equal((await call('genesis_projects',{action:'get',project_id:b.project_id})).project_id,b.project_id);
+  const materials=path.join(data,'materials');fs.mkdirSync(materials);const original=path.join(materials,'reference.png');fs.writeFileSync(original,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=','base64'));const originalSha=sha(original);
+  const ownerResponse=await fetch(gui.baseUrl+'/_gui/mcp/import-root',{method:'POST',headers:{'X-Genesis-Token':gui.token,'Content-Type':'application/json'},body:JSON.stringify({id:grant.id,path:materials})});assert.equal(ownerResponse.status,200);
+  const permissions=(await call('genesis_status',{})).permissions;assert.equal(permissions.allow_create,true);assert.equal(permissions.asset_roots.length,1);assert(!JSON.stringify(permissions).includes(materials));
+  const imported=await call('genesis_assets',{action:'import',project_id:a.project_id,request_key:'reference-import',kind:'image',root_id:permissions.asset_roots[0].root_id,relative_path:'reference.png',h3_reference_tag:'CHAR'});assert.equal(imported.name,'CHAR_reference.png');assert.equal(sha(original),originalSha);
+  assert.equal((await call('genesis_assets',{action:'list',project_id:a.project_id})).items[0].name,'CHAR_reference.png');
   await call('genesis_draft',{action:'update',project_id:a.project_id,request_key:'draft',kind:'image',request:{prompt:'Owned MCP draft',width:256,height:256}});
   assert.equal((await call('genesis_draft',{action:'get',project_id:a.project_id,kind:'image'})).request.prompt,'Owned MCP draft');
   for(const feature of ['common-runtime','mcp-node','video','image','voice','music','hyperframes','upscale','cut','asr']){
@@ -33,7 +38,7 @@ async function main(){
   await gui.release();gui=null;await broker.close();broker=new ServiceBroker(configuration,{idleMilliseconds:60000});await broker.start();await until(()=>!!broker.backend.connection);
   status=await call('genesis_status',{});assert.equal(status.backend_ready,true);assert.equal((await call('genesis_projects',{action:'list'})).total,2);
   broker.grants.revoke(grant.id);assert.equal((await raw('genesis_status',{})).error.code,'PERMISSION_DENIED');
-  Object.assign(result,{passed:true,tools:11,existing_registration_launcher:true,same_client_after_restart:true,stored_projects_retained:2,all_project_scope:true,setup_manifest_and_status_features:10,unapproved_install_denied:true,missing_model_before_admission:true,revocation_enforced:true});
+  Object.assign(result,{passed:true,tools:11,existing_registration_launcher:true,same_client_after_restart:true,stored_projects_retained:2,all_project_scope:true,setup_manifest_and_status_features:10,unapproved_install_denied:true,missing_model_before_admission:true,revocation_enforced:true,existing_connection_material_folder_added:true,folder_discovery_used_for_import:true,h3_character_tag_saved:true,original_reference_unchanged:true});
   fs.writeFileSync(path.join(output,'PACKAGED_MCP_VERIFIED.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
  }finally{await client?.close().catch(()=>{});await gui?.release().catch(()=>{});await broker?.close();assert.equal(path.dirname(data),path.resolve(ROOT,'build/mcp-capability-audit'));fs.rmSync(data,{recursive:true,force:true})}
 }

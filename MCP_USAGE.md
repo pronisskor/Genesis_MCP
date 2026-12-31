@@ -1,8 +1,10 @@
 # Genesis MCP 사용법
 
-**0.1.17 기준** · [연결하기](docs/mcp/client-setup.md) · [기능별 호출 순서와 준비 상태](docs/mcp/capabilities.md)
+**0.1.18 기준** · [연결하기](docs/mcp/client-setup.md) · [기능별 호출 순서와 준비 상태](docs/mcp/capabilities.md)
 
 설정 → MCP 연결에서 에이전트를 선택하고 연결값을 복사한다. 기존에 실패 중인 연결은 업데이트 후 에이전트에서 한 번 다시 연결한다. 연결값과 인증키를 새로 만들 필요는 없다. 앱 업데이트는 앱 정보에서 사용자가 클릭할 때만 진행한다.
+
+자료를 가져올 폴더는 **만든 연결 → 자료 폴더 추가**에서 선택한다. 기존 연결과 인증키를 유지한 채 바로 반영된다. 에이전트는 `genesis_status.permissions.asset_roots`에서 허용 폴더의 이름과 `root_id`를 확인한다.
 
 에이전트에게 아래 문장을 전달한다.
 
@@ -11,6 +13,8 @@ Genesis MCP로 연결 상태를 확인해 줘.
 genesis_status에서 backend_ready와 기능별 ready를 확인하고,
 시작 중이면 기다린 뒤 다시 확인해 줘.
 genesis_projects로 내가 허용한 프로젝트를 조회해 줘.
+사진·음성을 가져오기 전에 permissions.asset_roots에서 허용 폴더 ID를 확인해 줘.
+사진을 가져올 때 캐릭터+의상은 h3_reference_tag=CHAR, 배경은 BG, 소품은 PROP으로 지정해 줘.
 모델이 없는 기능은 설치 가능한지와 필요한 용량을 먼저 알려줘.
 생성할 때는 같은 요청 키를 유지하고, 접수와 저장 완료를 구분해 줘.
 연결이 끊겨도 이미 접수된 생성을 다시 중복 실행하지 마.

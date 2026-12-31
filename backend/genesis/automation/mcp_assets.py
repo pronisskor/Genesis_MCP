@@ -44,8 +44,10 @@ class McpAssets:
         return json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
 
     def import_file(self, args, grant):
-        source=owned_source(grant,args['root_id'],args['relative_path'])
         kind,project_id=args['kind'],args['project_id']
+        tag=args.get('h3_reference_tag')
+        if tag is not None and (kind!='image' or tag not in {'CHAR','BG','PROP'}):raise McpError('INVALID_INPUT')
+        source=owned_source(grant,args['root_id'],args['relative_path'])
         suffix=source.suffix.lower()
         maximum={'image':80*1024**2,'audio':16*1024**2,'video':2*1024**3,'subtitle':2*1024**2}[kind]
         if source.stat().st_size>maximum:raise McpError('LIMIT_EXCEEDED')
@@ -56,8 +58,12 @@ class McpAssets:
                 with Image.open(source) as image:
                     if image.width*image.height>40_000_000:raise McpError('LIMIT_EXCEEDED')
                     image.verify()
-                copied=self.projects.import_input(project_id,source)
-                return {'asset_id':'input:'+str(self.projects.get(project_id).inputs.index(copied)),'name':source.name,'kind':'image'}
+                if tag is None:copied=self.projects.import_input(project_id,source)
+                else:
+                    from genesis.video.minimax_h3.reference_sizing import tagged_name
+                    copied=self.projects.import_inputs(project_id,[source],display_name=lambda name:tagged_name(name,tag))[0]
+                project=self.projects.get(project_id)
+                return {'asset_id':'input:'+str(project.inputs.index(copied)),'name':project.input_metadata[copied]['name'],'kind':'image'}
             if kind=='video':
                 from genesis.upscale.media import MediaStore
                 record=MediaStore(self.projects).import_file(project_id,source)

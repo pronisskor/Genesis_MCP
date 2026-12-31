@@ -112,6 +112,11 @@ export class ServiceBroker{
       if(!body||Object.keys(body).length!==2||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||body.project_scope!=='all')throw fail('INVALID_INPUT');
       respond(res,200,this.grants.allowAllProjects(body.id));return;
      }
+     if(route==='/_gui/mcp/import-root'&&req.method==='POST'){
+      const body=await jsonBody(req,4096);
+      if(!body||Object.keys(body).length!==2||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Object.hasOwn(body,'path'))throw fail('INVALID_INPUT');
+      respond(res,200,this.grants.allowImportFolder(body.id,body.path));return;
+     }
      if(route==='/_gui/mcp/revoke'&&req.method==='POST'){const body=await jsonBody(req,1024);if(Object.keys(body).join()!=='id')throw fail('INVALID_INPUT');respond(res,200,this.grants.revoke(body.id));return;}
      if(route==='/_gui/mcp/setup'&&req.method==='POST'){const args=parseCall('genesis_setup',await jsonBody(req,4096));respond(res,200,await this.setup(args,{id:'gui',setup_features:[args.feature]}));return;}
      if(route==='/_gui/mcp/update'&&req.method==='POST'){
@@ -177,7 +182,10 @@ export class ServiceBroker{
    const missing=manifest.missing.filter(item=>item!=='Python 실행환경'||!this.backend.configured());
    features[feature]={...status,setup:{feature:setupFeature,available:status.ready||manifest.available,missing:status.ready?[]:missing,reason:status.ready?null:manifest.reason,download_bytes:manifest.download_bytes}};
   }
-  return {...value,version:appVersion(this.configuration),features};
+  const permissions=grant?{project_scope:grant.project_scope??'selected',projects:grant.projects,features:grant.features,rights:grant.rights,
+   allow_create:grant.allow_create===true,setup_features:grant.setup_features||[],
+   asset_roots:(grant.import_roots||[]).map(root=>({root_id:root.id,name:path.basename(root.path)||'선택한 폴더'}))}:undefined;
+  return {...value,version:appVersion(this.configuration),features,...(permissions?{permissions}:{})};
  }
  async loadProvider(){
   if(!this.setupProvider){

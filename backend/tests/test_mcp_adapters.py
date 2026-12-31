@@ -60,6 +60,18 @@ class McpAdapterTests(unittest.TestCase):
     def image_args(self,key='generate-one',project=None):
         return dict(project_id=project or self.a.id,request_key=key,kind='image',request={'prompt':'  CPU fixture\n그대로  ','width':256,'height':256})
 
+    def test_reference_import_tags_match_the_gui_without_changing_original_files(self):
+        from genesis.video.minimax_h3.reference_sizing import reference_role
+        original=(self.source/'photo.png').read_bytes()
+        for tag,role in [('CHAR','character'),('BG','scene'),('PROP','prop')]:
+            imported=self.call('genesis_assets',dict(action='import',project_id=self.a.id,request_key='tag-'+tag,kind='image',root_id='chosen',relative_path='photo.png',h3_reference_tag=tag))
+            project=self.app.state.projects.get(self.a.id);index=int(imported['asset_id'].split(':')[1]);metadata=project.input_metadata[project.inputs[index]]
+            self.assertEqual(metadata['name'],tag+'_photo.png');self.assertEqual(metadata['original_name'],'photo.png')
+            self.assertEqual(reference_role(metadata),role)
+        with self.assertRaisesRegex(McpError,'INVALID_INPUT'):
+            self.call('genesis_assets',dict(action='import',project_id=self.a.id,request_key='tag-invalid',kind='image',root_id='chosen',relative_path='photo.png',h3_reference_tag='GENERAL'))
+        self.assertEqual((self.source/'photo.png').read_bytes(),original)
+
     def test_all_scope_includes_future_projects_without_granting_creation(self):
         grant = {**self.grant, 'project_scope': 'all', 'projects': [], 'allow_create': False}
         self.assertEqual(self.call('genesis_projects', {'action': 'list'}, grant)['total'], 2)

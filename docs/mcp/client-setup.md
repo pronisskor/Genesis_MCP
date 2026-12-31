@@ -7,6 +7,14 @@
 5. 기존 연결을 계속 사용하면서 범위를 넓히려면 **모든 프로젝트 허용**을 누른다. 현재 프로젝트와 나중에 만드는 프로젝트에 같은 기능 권한을 적용한다.
 6. **연결 해제**는 새 도구 호출을 차단하고 로컬 연결 파일과 Genesis에서 바로 등록한 Codex 설정을 정리한다. 이미 접수된 생성은 계속된다.
 
+## 자료 가져오기 — 0.1.18부터
+
+기존 연결에 새 자료 폴더를 허용하려면 **만든 연결 → 자료 폴더 추가**를 누르고 폴더를 선택한다. 연결값·인증키와 다른 권한은 그대로 유지된다. 에이전트의 다음 상태 조회부터 적용되므로 연결을 다시 만들 필요가 없다.
+
+에이전트는 `genesis_status.permissions.asset_roots`의 폴더 이름과 `root_id`를 확인하고, `genesis_assets.import`에 그 ID와 폴더 안의 상대 경로를 넣는다. 허용 폴더가 비어 있으면 앱에서 사용자가 폴더를 선택해야 한다. 에이전트가 스스로 폴더 권한을 추가할 수는 없다. `permissions.allow_create`, `permissions.setup_features`로 새 프로젝트 생성과 선택 설치의 허용 범위도 확인한다.
+
+사진을 가져올 때 `h3_reference_tag`로 `CHAR`(캐릭터+의상), `BG`(배경), `PROP`(소품)을 지정할 수 있다. 앱의 사진 가져오기와 같은 표식이 프로젝트 사본에 저장되고 해당 종류의 자동 크기·고급 설정을 따른다. 원본 파일은 바꾸지 않는다. 표식을 생략하면 기존 파일명 표식과 기본 분류를 유지한다.
+
 설정은 현재 설치의 전용 Node 절대경로를 command로, 배포된 `mcp/registration/launch.mjs --connection <설치별 연결 파일>`을 args로 만든다. 연결 파일은 설치별 데이터의 보호된 service/connections 안에 저장한다. 실행기는 앱 권한값으로 stdio 세션을 만든다. 에이전트 계정과 요금은 각 클라이언트에서 관리한다. Claude와 Antigravity는 로컬 MCP 설정을 제공하며 실제 클라이언트 연결 검증은 별도로 진행한다.
 
 각 클라이언트에서 지원하는 로컬 연결 방식은 공식 문서에서 확인할 수 있다. [Codex MCP 설정](https://learn.chatgpt.com/docs/extend/mcp?surface=cli), [Claude Desktop MCP 설정](https://code.claude.com/docs/en/desktop), [Antigravity MCP 설정](https://antigravity.google/docs/mcp/).
