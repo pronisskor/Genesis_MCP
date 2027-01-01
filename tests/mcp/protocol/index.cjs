@@ -26,6 +26,8 @@ async function main(){
  try{
   await until(()=>!!backend.connection);
   const project=(await guiCall('/projects',{name:'MCP protocol A'})).value,other=(await guiCall('/projects',{name:'MCP protocol B'})).value;
+  assert.equal((await guiCall('/_gui/mcp/access')).value.enabled,false);
+  assert.equal((await guiCall('/_gui/mcp/access',{enabled:true})).value.enabled,true);
   const grant=(await guiCall('/_gui/mcp/grants',{name:'fixture only',projects:[project.id],rights:['read','write','generate','cancel'],features:['image'],setup_features:[],import_roots:[]})).value;
   assert(grant.grant_token);assert(!(JSON.stringify((await guiCall('/_gui/mcp/grants')).value)).includes(grant.grant_token));
   const modern=await connect(grant,{pin:'2026-07-28'}),legacy=await connect(grant,'legacy');
@@ -33,7 +35,8 @@ async function main(){
   const call=async(connection,name,args)=>(await connection.client.callTool({name,arguments:args})).structuredContent;
   for(const connection of [modern,legacy]){
    const status=await call(connection,'genesis_status',{});assert.equal(status.data.manager,'CacheAwareJobs');assert(!JSON.stringify(status).includes('private-fixture-token'));assert(!JSON.stringify(status).includes(configuration.dataRoot));
-   const denied=await call(connection,'genesis_projects',{action:'get',project_id:other.id});assert.equal(denied.error.code,'PERMISSION_DENIED');
+   const allowed=await call(connection,'genesis_projects',{action:'get',project_id:other.id});assert.equal(allowed.ok,true);
+   const denied=await call(connection,'genesis_projects',{action:'get',project_id:'app-agent-workspace'});assert.equal(denied.error.code,'PERMISSION_DENIED');
    const invalid=await connection.client.callTool({name:'genesis_results',arguments:{action:'list',project_id:project.id,limit:25}});assert.equal(invalid.isError,true);
    const injection=await connection.client.callTool({name:'genesis_projects',arguments:{action:'get',project_id:other.id,authorization:{owner:true}}});assert.equal(injection.isError,true);
   }
@@ -64,7 +67,7 @@ async function main(){
   const emptyConfiguration={installationRoot:ROOT,dataRoot:path.join(out,'without-python'),code:path.join(ROOT,'backend')};
   const emptyBroker=new ServiceBroker(emptyConfiguration,{idleMilliseconds:60000});await emptyBroker.start();writePrivate(layout(ROOT,emptyConfiguration.dataRoot).configuration,emptyConfiguration);
   try{
-   const emptyGrant=emptyBroker.grants.create({name:'no-runtime fixture',projects:[project.id],rights:['read','generate'],features:['image']});
+   emptyBroker.grants.setEnabled(true);const emptyGrant=emptyBroker.grants.create({name:'no-runtime fixture',projects:[project.id],rights:['read','generate'],features:['image']});
    const empty=await connect(emptyGrant,{pin:'2026-07-28'},emptyConfiguration);
    assert.equal((await empty.client.listTools()).tools.length,11);
    assert.equal((await call(empty,'genesis_status',{})).data.setup_required,true);

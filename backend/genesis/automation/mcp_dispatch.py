@@ -36,7 +36,8 @@ class HostGrant(BaseModel):
     rights: list[str] = Field(max_length=6)
     features: list[str] = Field(max_length=7)
     setup_features: list[str] = Field(default_factory=list, max_length=20)
-    import_roots: list[dict[str, str]] = Field(default_factory=list, max_length=20)
+    # The broker preserves up to 20 legacy folders and supplies one shared MCP inbox.
+    import_roots: list[dict[str, str]] = Field(default_factory=list, max_length=21)
     allow_create: bool = False
 
 

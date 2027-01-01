@@ -27,9 +27,26 @@ export function loadConnection(file){
 export async function storeConnection(configuration,id,token){
  if(!validId(id)||typeof token!=='string'||! /^[a-f0-9]{64}$/.test(token))throw Error('연결 권한값을 확인하세요.');
  const lease=await acquireService(configuration,{role:'mcp',grantId:id,grantToken:token});await lease.release();
+ return persistConnection(configuration,id,token);
+}
+function persistConnection(configuration,id,token){
  const paths=layout(configuration.installationRoot,configuration.dataRoot),file=connectionFile(configuration,id);secureDirectory(path.dirname(file));
  writePrivate(file,{schema:1,product:'com.genesis.mcp',installation_id:paths.id,configuration_file:paths.configuration,grant_id:id,grant_token:token});
  return {stored:true,node_ready:nodeStatus(configuration)};
+}
+// Only the GUI owner may prepare a connection. Keep the token out of the renderer.
+export function prepareConnection(configuration,grants){
+ const active=grants.list().filter(row=>!row.revoked);
+ for(const {id} of active.sort((a,b)=>Number(b.name==='Codex')-Number(a.name==='Codex'))){
+  try{
+   const {row}=loadConnection(connectionFile(configuration,id));
+   grants.authenticate(id,row.grant_token);
+   return {id};
+  }catch{ /* A missing or stale connection file cannot authenticate this client. */ }
+ }
+ const grant=grants.create({name:'Codex',projects:[],rights:[],features:[]});
+ try{persistConnection(configuration,grant.id,grant.grant_token);return {id:grant.id};}
+ catch(error){grants.revoke(grant.id);throw error;}
 }
 export function describeConnection(configuration,id){
  const file=connectionFile(configuration,id),loaded=loadConnection(file),paths=layout(configuration.installationRoot,configuration.dataRoot);

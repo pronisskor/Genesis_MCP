@@ -9,7 +9,7 @@ module.exports=async function({ROOT,out}){
  let broker,client;
  try{
   broker=new ServiceBroker(configuration,{backend:backend(),idleMilliseconds:60000});await broker.start();writePrivate(layout(ROOT,data).configuration,configuration);
-  const grant=broker.grants.create({name:'Connection recovery fixture',projects:[],project_scope:'all',rights:['read'],features:['video']});
+  broker.grants.setEnabled(true);const grant=broker.grants.create({name:'Connection recovery fixture',projects:[],project_scope:'all',rights:['read'],features:['video']});
   client=new Client({name:'persistent-reconnect-test',version:'1'},{logger:{debug(){},warn(){}}});
   await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(ROOT,'mcp/stdio.mjs'),'--config',broker.paths.configuration,'--grant-id',grant.id],env:{...process.env,GENESIS_MCP_GRANT_TOKEN:grant.grant_token},cwd:ROOT,stderr:'pipe'}));
   const version=JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).version;assert.equal(client.getServerVersion().version,version);

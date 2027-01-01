@@ -9,6 +9,7 @@ import {GrantStore,effectKey,fail,publicData,publicError} from '../security.mjs'
 import {beginMaintenance,assertAvailable,replaceConfiguration} from './maintenance.mjs';
 import {pathToFileURL} from 'node:url';
 import {appVersion} from './version.mjs';
+import {prepareConnection} from '../registration/connection.mjs';
 const terminal=new Set(['completed','failed','cancelled','interrupted']);
 const respond=(res,status,value)=>{const body=JSON.stringify(value);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});res.end(body);};
 async function jsonBody(req,maximum=1048576){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maximum)throw Object.assign(Error('요청 크기를 확인하세요.'),{status:413});chunks.push(chunk);}return chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};}
@@ -72,7 +73,13 @@ export class ServiceBroker{
     if(route==='/_service/session'&&req.method==='POST'){
      const body=await jsonBody(req);if(!['gui','mcp'].includes(body.role)||body.update_only!==undefined&&(body.role!=='gui'||body.update_only!==true)){respond(res,422,{error:{code:'INVALID_ROLE'}});return;}
      if(this.closing||this.updateDraining){respond(res,503,{error:{code:'SERVICE_DRAINING'}});return;}
-     const grantId=body.role==='mcp'&&body.grant_id?this.grants.authenticate(body.grant_id,body.grant_token):null;
+     let grantId=null;
+     if(body.role==='mcp'){
+      try{
+       if(!this.grants.enabled)throw fail('PERMISSION_DENIED');
+       grantId=this.grants.authenticate(body.grant_id,body.grant_token);
+      }catch{respond(res,403,publicError(fail('PERMISSION_DENIED')));return;}
+     }
      const id=secret(),token=secret();this.sessions.set(id,{token,role:body.role,grantId,updateOnly:body.update_only===true,touched:Date.now()});
      if(!body.update_only)this.startBackend();
      respond(res,200,{id,token,baseUrl:'http://127.0.0.1:'+this.server.address().port,...this.readiness()});return;
@@ -105,6 +112,17 @@ export class ServiceBroker{
    if(route.startsWith('/_gui/mcp/')){
     if(session.role!=='gui'){respond(res,403,publicError(fail('PERMISSION_DENIED')));return;}
     try{
+     if(route==='/_gui/mcp/access'&&req.method==='GET'){respond(res,200,{enabled:this.grants.enabled});return;}
+     if(route==='/_gui/mcp/access'&&req.method==='POST'){
+      const body=await jsonBody(req,1024);
+      if(!body||Object.keys(body).join()!=='enabled')throw fail('INVALID_INPUT');
+      const state=this.grants.setEnabled(body.enabled);
+      if(!state.enabled)for(const [id,client] of this.sessions)if(client.role==='mcp')this.sessions.delete(id);
+      respond(res,200,state);return;
+     }
+     if(route==='/_gui/mcp/prepare'&&req.method==='POST'){
+      respond(res,200,prepareConnection(this.configuration,this.grants));return;
+     }
      if(route==='/_gui/mcp/grants'&&req.method==='GET'){respond(res,200,{items:this.grants.list()});return;}
      if(route==='/_gui/mcp/grants'&&req.method==='POST'){respond(res,200,this.grants.create(await jsonBody(req,32768)));return;}
      if(route==='/_gui/mcp/project-scope'&&req.method==='POST'){

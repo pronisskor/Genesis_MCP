@@ -13,7 +13,7 @@ async function main(){
  const until=async fn=>{const deadline=Date.now()+30000;while(!await fn()){assert(Date.now()<deadline,'Packaged app backend timeout');await new Promise(r=>setTimeout(r,75))}};
  try{
   broker=new ServiceBroker(configuration,{idleMilliseconds:60000});await broker.start();writePrivate(broker.paths.configuration,configuration);gui=await acquireService(configuration,{role:'gui'});await until(async()=>(await gui.status()).backend_ready);
-  const grant=broker.grants.create({name:'Packaged MCP verification',projects:[],project_scope:'all',allow_create:true,rights:['read','write','generate','cancel','edit'],features:['video','image','voice','music','upscale','cut','editing']});
+  broker.grants.setEnabled(true);const grant=broker.grants.create({name:'Packaged MCP verification',projects:[],project_scope:'all',allow_create:true,rights:['read','write','generate','cancel','edit'],features:['video','image','voice','music','upscale','cut','editing']});
   await registration.storeConnection(configuration,grant.id,grant.grant_token);const connection=registration.describeConnection(configuration,grant.id);
   client=new Client({name:'packaged-mcp-verification',version:'1'},{logger:{debug(){},warn(){}}});await client.connect(new StdioClientTransport({command:connection.command,args:connection.args,stderr:'pipe',cwd:data}));
   assert.equal(client.getServerVersion().version,build.version);assert.equal((await client.listTools()).tools.length,11);
@@ -24,7 +24,7 @@ async function main(){
   assert.equal((await call('genesis_projects',{action:'list'})).total,2);assert.equal((await call('genesis_projects',{action:'get',project_id:b.project_id})).project_id,b.project_id);
   const materials=path.join(data,'materials');fs.mkdirSync(materials);const original=path.join(materials,'reference.png');fs.writeFileSync(original,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=','base64'));const originalSha=sha(original);
   const ownerResponse=await fetch(gui.baseUrl+'/_gui/mcp/import-root',{method:'POST',headers:{'X-Genesis-Token':gui.token,'Content-Type':'application/json'},body:JSON.stringify({id:grant.id,path:materials})});assert.equal(ownerResponse.status,200);
-  const permissions=(await call('genesis_status',{})).permissions;assert.equal(permissions.allow_create,true);assert.equal(permissions.asset_roots.length,1);assert(!JSON.stringify(permissions).includes(materials));
+  const permissions=(await call('genesis_status',{})).permissions;assert.equal(permissions.allow_create,true);assert.equal(permissions.asset_roots.length,2);assert(!JSON.stringify(permissions).includes(materials));
   const imported=await call('genesis_assets',{action:'import',project_id:a.project_id,request_key:'reference-import',kind:'image',root_id:permissions.asset_roots[0].root_id,relative_path:'reference.png',h3_reference_tag:'CHAR'});assert.equal(imported.name,'CHAR_reference.png');assert.equal(sha(original),originalSha);
   assert.equal((await call('genesis_assets',{action:'list',project_id:a.project_id})).items[0].name,'CHAR_reference.png');
   await call('genesis_draft',{action:'update',project_id:a.project_id,request_key:'draft',kind:'image',request:{prompt:'Owned MCP draft',width:256,height:256}});
@@ -32,13 +32,13 @@ async function main(){
   for(const feature of ['common-runtime','mcp-node','video','image','voice','music','hyperframes','upscale','cut','asr']){
    await call('genesis_setup',{action:'manifest',feature});await call('genesis_setup',{action:'status',feature});
   }
-  const denied=await raw('genesis_setup',{action:'install',feature:'image',request_key:'not-owner-approved'});assert.equal(denied.error.code,'PERMISSION_DENIED');
+  assert(permissions.rights.includes('install')&&permissions.setup_features.includes('image'));
   const missing=await raw('genesis_submit',{project_id:a.project_id,request_key:'missing-model',kind:'image',request:{prompt:'No model installed',width:256,height:256}});assert.equal(missing.error.code,'NEEDS_SETUP');
   assert.equal((await call('genesis_results',{action:'list',project_id:a.project_id})).total,0);
   await gui.release();gui=null;await broker.close();broker=new ServiceBroker(configuration,{idleMilliseconds:60000});await broker.start();await until(()=>!!broker.backend.connection);
   status=await call('genesis_status',{});assert.equal(status.backend_ready,true);assert.equal((await call('genesis_projects',{action:'list'})).total,2);
   broker.grants.revoke(grant.id);assert.equal((await raw('genesis_status',{})).error.code,'PERMISSION_DENIED');
-  Object.assign(result,{passed:true,tools:11,existing_registration_launcher:true,same_client_after_restart:true,stored_projects_retained:2,all_project_scope:true,setup_manifest_and_status_features:10,unapproved_install_denied:true,missing_model_before_admission:true,revocation_enforced:true,existing_connection_material_folder_added:true,folder_discovery_used_for_import:true,h3_character_tag_saved:true,original_reference_unchanged:true});
+  Object.assign(result,{passed:true,tools:11,existing_registration_launcher:true,same_client_after_restart:true,stored_projects_retained:2,all_project_scope:true,setup_manifest_and_status_features:10,install_permission_included:true,missing_model_before_admission:true,revocation_enforced:true,existing_connection_material_folder_added:true,folder_discovery_used_for_import:true,h3_character_tag_saved:true,original_reference_unchanged:true});
   fs.writeFileSync(path.join(output,'PACKAGED_MCP_VERIFIED.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
  }finally{await client?.close().catch(()=>{});await gui?.release().catch(()=>{});await broker?.close();assert.equal(path.dirname(data),path.resolve(ROOT,'build/mcp-capability-audit'));fs.rmSync(data,{recursive:true,force:true})}
 }

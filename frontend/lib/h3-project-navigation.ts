@@ -14,6 +14,7 @@ export class H3ProjectNavigation {
   private epoch=0
   private selected:string|null=null
   private workspace=''
+  get workspaceId(){return this.workspace}
   private request?:Request
   private publish?: (view:H3View)=>void
   private observed?:{id:string;drafts:Drafts}

@@ -17,6 +17,8 @@ export function updateCodexConfig(file,description,action){
   next=text.slice(0,start)+text.slice(finish+end.length);
  }else{
   if(action==='remove')return {changed:false,registered:false};
+  // A matching entry pasted by the user already connects to this installation.
+  if((newline+text+newline).includes(newline+body+newline))return {changed:false,registered:true};
   if(finish>=0||text.includes('[mcp_servers.'+description.server_id+']'))throw Error('같은 연결 이름의 기존 설정을 보존했습니다. 이름을 확인하세요.');
   next=text+(text.endsWith('\n')?'':newline)+newline+block+newline;
  }

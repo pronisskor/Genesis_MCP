@@ -32,6 +32,7 @@ async function main(){
   const idleResponse=await backend.fetch('/_mcp-service/state');assert.equal(idleResponse.status,200);assert.equal((await idleResponse.json()).busy,false,'New editing provider must satisfy the real service lifecycle interface');
   const request=async(route,body)=>{const response=await fetch(gui.baseUrl+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Genesis-Token':gui.token},...(body?{body:JSON.stringify(body)}:{})});const value=await response.json();assert(response.ok);return value;};
   const project=await request('/projects',{name:'연결 권한 시험 프로젝트'});
+  await request('/_gui/mcp/access',{enabled:true});
   const grant=broker.grants.create({name:'Codex 연결 fixture',projects:[project.id],rights:['read'],features:['video','editing']});
   await registration.storeConnection(selected,grant.id,grant.grant_token);const real=registration.describeConnection(selected,grant.id);assert(!real.toml.includes(grant.grant_token));assert((await registration.probeConnection(selected,grant.id)).permission_valid);
   const {Client}=await load('node_modules/@modelcontextprotocol/client/dist/index.mjs'),{StdioClientTransport}=await load('node_modules/@modelcontextprotocol/client/dist/stdio.mjs');
@@ -39,7 +40,7 @@ async function main(){
   await client.connect(transport);assert.equal((await client.listTools()).tools.length,11);const status=await client.callTool({name:'genesis_status',arguments:{}});assert.equal(status.structuredContent.ok,true);
   broker.grants.revoke(grant.id);const denied=await client.callTool({name:'genesis_status',arguments:{}});assert.equal(denied.structuredContent.error.code,'PERMISSION_DENIED');await assert.rejects(()=>registration.probeConnection(selected,grant.id));assert(!Buffer.concat(stderr).toString().includes(grant.grant_token));
   const desktop=await require('../../../scripts/mcp/build-desktop.cjs').buildDesktop({prepare:false});const frontend=await require('../../../scripts/mcp/build-frontend.cjs').buildFrontend();
-  const ui=await require('./ui.cjs')({gui,ROOT,out});
+  const ui=await require('./ui.cjs')({gui,ROOT,out,selected});
   const ipc=await require('./ipc.cjs')({ROOT,out,selected,gui,grantId:grant.id});
   const report={passed:true,space_korean_apostrophe_paths:true,configuration_roundtrip:true,unrelated_entries_preserved:true,user_modified_entry_not_removed:true,private_backups:true,registered_stdio_real_sdk:true,live_revocation_enforced:true,no_account_credentials_read:true,no_user_global_registration:true,desktop_typecheck_passed:true,service_lifecycle_idle_and_shutdown:true,...frontend,...ui,...ipc};fs.writeFileSync(path.join(out,'registration-result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({...report,evidence:path.relative(ROOT,out)}));
  }catch(error){console.error('REGISTRATION_PRIMARY_FAILURE: '+error.stack);throw error;}

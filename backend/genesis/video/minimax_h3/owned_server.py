@@ -1,6 +1,7 @@
 """One hidden, loopback-only Comfy process per owned H3 operation."""
 from __future__ import annotations
 
+import http.client
 import json
 import importlib.util
 import os
@@ -203,7 +204,7 @@ class OwnedServer:
                         self.receipt["startup_probe"] = startup_probe
                         self.receipt["startup_ready_at"] = time.time()
                         break
-                except (OSError, urllib.error.URLError):
+                except (OSError, urllib.error.URLError, http.client.BadStatusLine):
                     pass
                 time.sleep(0.25)
             else:

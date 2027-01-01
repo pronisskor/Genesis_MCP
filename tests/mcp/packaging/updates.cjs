@@ -47,7 +47,13 @@ module.exports=async function({ROOT,out,release,candidateRelease,publicChannel=f
   else assert(hits.includes('/feed')&&hits.includes('/program.zip'),'Startup did not fetch real update fixture');
   const config=JSON.parse(fs.readFileSync(path.join(data,'service/configuration.json'))),client=await import(pathToFileURL(path.join(target,'resources/mcp/service/client.mjs')).href);
   fs.writeFileSync(path.join(data,'retained-project-fixture.json'),JSON.stringify({project:'must survive program update'}));const before=require('../../../scripts/mcp/distribution/package.cjs').sha(exe);await close();
-  mcp=await client.acquireService(config,{role:'mcp'});
+  const owner=await client.acquireService(config);
+  try{
+   const post=async(route,input)=>{const r=await fetch(owner.baseUrl+'/_gui/mcp/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Genesis-Token':owner.token},body:JSON.stringify(input)});return r.json()};
+   await post('access',{enabled:true});
+   const grant=await post('grants',{name:'Update test',rights:['read'],projects:[],features:[]});
+   mcp=await client.acquireService(config,{role:'mcp',grantId:grant.id,grantToken:grant.grant_token});
+  }finally{await owner.release()}
   await open();assert.equal(JSON.parse(fs.readFileSync(identity)).version,installedVersion);assert.equal(sha(exe),before,'Update replaced program while MCP lease alive');await mcp.release();mcp=null;await close();
   // Fresh GUI performs pending handoff; no process is forcibly terminated.
   child=cp.spawn(exe,['--disable-gpu'],options);await until(()=>child.exitCode!==null,30000);assert.equal(child.exitCode,0);

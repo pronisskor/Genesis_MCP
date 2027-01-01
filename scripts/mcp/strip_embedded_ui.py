@@ -42,7 +42,7 @@ def app(text):
     text = text.replace('useAppOperations(ready,', "useAppOperations(ready&&health.status==='ready',")
     a = text.index('<button className={`icon-button agent-toggle ')
     b = text.index('</button>', a) + len('</button>')
-    text = text[:a] + '<button className="secondary mcp-connect-button" onClick={()=>{setSettingsTab(\'agent\');setSettingsOpen(true)}}><Bot size={17}/>MCP 연결</button>' + text[b:]
+    text = text[:a] + text[b:]
     text = text.replace('{agentVisible&&agentPanel}', '').replace('agent={agentVisible?agentPanel:null}', 'agent={null}')
     text = text.replace(' beforeSend={prepareOperation} onChatView={applyChat} onChatBusy={setChatBusy}', '')
     assert all(value not in text for value in ['AgentPanel','ChatPanelControl','chatBusy','agentVisible','applyChat','onChatView','setChatBusy'])
@@ -56,7 +56,14 @@ def video(text):
     text = text.replace(' beforeSend={beforeSend} onChatView={onChatView} onBusy={onChatBusy}', '')
     return text
 update('frontend/views/VideoGeneration.tsx', video)
-update('frontend/components/AppSettings.tsx', lambda text: text.replace("import {PromptSettings} from './PromptSettings'", "import {McpConnectionSettings} from './McpConnectionSettings'").replace("['agent',Bot,'에이전트']", "['agent',Bot,'MCP 연결']").replace("<PromptSettings health={health} theme={prefs.theme==='dark'?'dark':'light'} onThemeChange={async theme=>onChange({theme})} onClose={onClose} embedded onBusy={setBusy}/>", '<McpConnectionSettings/>'))
+def connection_switch(text):
+    text = text.replace("import {PromptSettings} from './PromptSettings'", "import {McpConnectionSettings} from './McpConnectionSettings'")
+    text = text.replace("['agent',Bot,'에이전트'],", "")
+    text = "\n".join(line for line in text.split("\n") if "<PromptSettings " not in line)
+    marker = '<section className="preference-section"><h3><Globe'
+    return text.replace(marker, '<McpConnectionSettings busy={busy} onBusy={setBusy}/>\n        ' + marker, 1)
+
+update('frontend/components/AppSettings.tsx', connection_switch)
 update('frontend/lib/app-operations.ts', lambda text: '\n'.join(line for line in text.split('\n') if not any(value in line for value in ["'ui.chat_scroll':", "'agent.setup':", '  chatScroll:'])))
 update('frontend/lib/client.ts', lambda text: '\n'.join(line for line in text.split('\n') if '  agentSetup(provider:' not in line))
 update('desktop/main.ts', lambda text: '\n'.join(line for line in text.split('\n') if 'import { agentSetupPage }' not in line and "ipcMain.handle('genesis:agent-setup'" not in line))

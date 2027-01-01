@@ -20,5 +20,8 @@ test('folder additions persist without changing the connection key or other righ
   reloaded.revoke(grant.id);assert.throws(()=>reloaded.allowImportFolder(grant.id,next),{code:'PERMISSION_DENIED'});
   const full=reloaded.create({name:'full folder fixture',projects:[],rights:['read'],features:[],import_roots:Array.from({length:20},(_,number)=>({id:'existing-'+number,path:first}))});
   assert.throws(()=>reloaded.allowImportFolder(full.id,next),{code:'LIMIT_EXCEEDED'});assert.equal(reloaded.get(full.id).import_roots.length,20);
+  reloaded.setEnabled(true);
+  const roots=reloaded.authorize(full.id,'genesis_status',{}).import_roots;
+  assert.equal(roots.length,21);assert.equal(roots.at(-1).path,path.join(data,'MCP','materials'));
  }finally{assert.equal(path.dirname(data),path.resolve(parent));fs.rmSync(data,{recursive:true,force:true})}
 });

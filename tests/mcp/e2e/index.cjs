@@ -13,7 +13,7 @@ async function main(){
  try{
   gui=await acquireService(configuration,options);leases.push(gui);await until(async()=>(await gui.status()).backend_ready);backendPid=(await gui.status()).backend_pid;
   const project=await request('/projects',{name:'외부 클라이언트 통합 시험'});
-  const grant=await request('/_gui/mcp/grants',{name:'외부 시험 연결',projects:[project.id],rights:['read','write','generate','cancel'],features:['image','video']});
+  await request('/_gui/mcp/access',{enabled:true});const grant=await request('/_gui/mcp/grants',{name:'외부 시험 연결',projects:[project.id],rights:['read','write','generate','cancel'],features:['image','video']});
   await registration.storeConnection(configuration,grant.id,grant.grant_token);const description=registration.describeConnection(configuration,grant.id);
   const {Client}=await load('node_modules/@modelcontextprotocol/client/dist/index.mjs'),{StdioClientTransport}=await load('node_modules/@modelcontextprotocol/client/dist/stdio.mjs');
   const connect=async()=>{const c=new Client({name:'e2e-actual-sdk',version:'1'},{logger:{debug(){},warn(){}}});await c.connect(new StdioClientTransport({command:description.command,args:description.args,cwd:ROOT,stderr:'pipe'}));clients.push(c);return c;};

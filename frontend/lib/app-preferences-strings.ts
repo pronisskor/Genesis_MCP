@@ -1,4 +1,10 @@
 export const appPreferencesStrings:Record<string,string>={
+  'MCP 연결 허용':'Allow MCP connections',
+  '모든 프로젝트와 기능을 허용합니다. 이 PC에 Codex 설정이 있으면 자동 등록합니다.':'Allow all projects and features. Register automatically if Codex is configured on this PC.',
+  'MCP 연결 상태를 확인하지 못했습니다.':'Could not check MCP access.',
+  'MCP 연결 설정을 적용하고 있습니다…':'Applying MCP access settings…',
+  'Codex를 다시 열면 연결됩니다.':'Reopen Codex to connect.',
+  'MCP 연결 설정을 변경하지 못했습니다. 다시 시도해 주세요.':'Could not change MCP access. Please try again.',
   '앱 업데이트':'App updates','업데이트':'Update','업데이트 진행 중…':'Updating…',
   'v{version} 업데이트가 있습니다.':'v{version} is available.',
   'v{version} 다운로드 완료 · 업데이트를 눌러 적용':'v{version} downloaded · Click Update to apply',

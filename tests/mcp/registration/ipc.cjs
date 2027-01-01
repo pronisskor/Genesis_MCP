@@ -16,5 +16,8 @@ module.exports=async function({ROOT,out,selected,gui,grantId}){
  assert.equal((await handler(event,{action:'status'})).node_ready,true);
  const description=await handler(event,{action:'describe',id:grantId});assert(description.toml.includes('[mcp_servers.genesis_mcp_'));
  assert((await handler(event,{action:'register',id:grantId})).registered);assert.equal((await handler(event,{action:'unregister',id:grantId})).registered,false);
+ await assert.rejects(()=>handler(event,{action:'enable',id:grantId}));
+ assert.equal((await handler(event,{action:'enable'})).enabled,true);
+ assert.equal((await handler(event,{action:'disable'})).enabled,false);
  return {production_ipc_handler_cpu_guard:true,foreign_frame_denied:true,arbitrary_action_path_denied:true};
 };

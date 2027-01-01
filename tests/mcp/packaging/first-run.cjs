@@ -55,7 +55,7 @@ async function firstRun({release,out,cache,runtimeOnly=false,cancelOnly=false,ru
   assert(!fs.existsSync(data));
   assert(!Object.keys(release.files).some(name=>/(^|\/)(node\.exe|python(?:w)?\.exe|.+\.safetensors|.+\.gguf)$/i.test(name)));
   const req=createRequire(fs.realpathSync(path.join(ROOT,'mcp/toolchains/hyperframes/node_modules/hyperframes/package.json')));
-  const env={...process.env,LOCALAPPDATA:path.join(out,'separate-profile')};
+  const env={...process.env,CODEX_HOME:path.join(out,'codex-test'),LOCALAPPDATA:path.join(out,'separate-profile')};
   for(const name of ['GENESIS_MCP_DATA_ROOT','GENESIS_DATA_ROOT','GENESIS_MCP_VIDEO_ADDON_ROOT','GENESIS_UPDATES_DISABLED','ELECTRON_RUN_AS_NODE'])delete env[name];
   const exe=path.join(app,'Genesis.exe');
   let port,launched;
@@ -131,12 +131,11 @@ async function firstRun({release,out,cache,runtimeOnly=false,cancelOnly=false,ru
 
     if(!runtimeOnly&&!cancelOnly){
     await page.click('.settings-nav');
-    await choose('.app-settings-tabs button','MCP 연결');
-    await until(()=>page.$('.mcp-setup-panel .feature-preparation button'),'MCP preparation button did not appear');
-    assert(!(await page.$eval('.mcp-setup-panel',element=>element.textContent)).includes('Codex 설정에 등록'));
+    await until(()=>page.$('#mcp-access:enabled'),'MCP switch did not appear');
+    assert.equal(await page.$('.mcp-setup-panel'),null);
     seedDownloads(await setupRequest(page,'mcp-node','manifest'),cache,data);
-    await page.click('.mcp-setup-panel .feature-preparation button');
-    await until(()=>page.evaluate(()=>document.querySelector('.mcp-setup-status')?.textContent.includes('MCP 실행 도구 있음')),'MCP tool install did not complete',240000);
+    await page.click('#mcp-access');
+    await until(()=>page.$('#mcp-access:checked:enabled'),'MCP tool install did not complete',240000);
     assert(fs.existsSync(path.join(data,'tools/node/node.exe')));
     assert(!fs.existsSync(path.join(data,'runtime')));
     await page.click('button[aria-label="설정 닫기"]');
